@@ -180,15 +180,18 @@ void main() {
       expect(xml, contains('android:viewportHeight="24"'));
     });
 
-    test('el trazo tiene 8 subtrazados: la vara y la serpiente, sin el sol', () {
-      // Si se rediseña el ícono hay que actualizar este número (8).
-      final xml = File(iconPath).readAsStringSync();
-      final pathData = RegExp(
-        r'android:pathData\s*=\s*"([^"]*)"',
-      ).firstMatch(xml)!.group(1)!;
+    test(
+      'el trazo tiene 8 subtrazados: la vara y la serpiente, sin el sol',
+      () {
+        // Si se rediseña el ícono hay que actualizar este número (8).
+        final xml = File(iconPath).readAsStringSync();
+        final pathData = RegExp(r'android:pathData\s*=\s*"([^"]*)"')
+            .firstMatch(xml)!
+            .group(1)!;
 
-      expect(RegExp(r'M').allMatches(pathData), hasLength(8));
-    });
+        expect(RegExp(r'M').allMatches(pathData), hasLength(8));
+      },
+    );
   });
 
   test('el id del canal es el mismo en el Kotlin y en el manifiesto', () {
