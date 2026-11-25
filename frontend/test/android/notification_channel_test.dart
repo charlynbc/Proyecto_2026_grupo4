@@ -152,6 +152,45 @@ void main() {
     });
   });
 
+  group('ic_stat_notification.xml (silueta)', () {
+    test('tiene exactamente un <path>', () {
+      final xml = File(iconPath).readAsStringSync();
+
+      expect(RegExp(r'<path\b').allMatches(xml), hasLength(1));
+    });
+
+    test('el único atributo de color es fillColor', () {
+      final xml = File(iconPath).readAsStringSync();
+
+      expect(xml, isNot(contains('<gradient')));
+      expect(xml, isNot(contains('android:strokeColor')));
+      expect(xml, isNot(contains('android:tint')));
+      expect(xml, isNot(contains('android:fillAlpha')));
+      expect(xml, isNot(contains('android:strokeAlpha')));
+      expect(RegExp(r'android:\w*Color\s*=').allMatches(xml), hasLength(1));
+      expect(xml, contains('android:fillColor="#FFFFFFFF"'));
+    });
+
+    test('mantiene 24 dp y viewport 24', () {
+      final xml = File(iconPath).readAsStringSync();
+
+      expect(xml, contains('android:width="24dp"'));
+      expect(xml, contains('android:height="24dp"'));
+      expect(xml, contains('android:viewportWidth="24"'));
+      expect(xml, contains('android:viewportHeight="24"'));
+    });
+
+    test('el trazo tiene 8 subtrazados: la vara y la serpiente, sin el sol', () {
+      // Si se rediseña el ícono hay que actualizar este número (8).
+      final xml = File(iconPath).readAsStringSync();
+      final pathData = RegExp(
+        r'android:pathData\s*=\s*"([^"]*)"',
+      ).firstMatch(xml)!.group(1)!;
+
+      expect(RegExp(r'M').allMatches(pathData), hasLength(8));
+    });
+  });
+
   test('el id del canal es el mismo en el Kotlin y en el manifiesto', () {
     final kotlinId = RegExp(r'const val CHANNEL_ID = "([^"]+)"')
         .firstMatch(kotlin)!
