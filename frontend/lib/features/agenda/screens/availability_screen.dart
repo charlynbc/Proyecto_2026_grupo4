@@ -450,6 +450,11 @@ class _Results extends ConsumerWidget {
     final async = ref.watch(availabilityProvider(query));
     final colorScheme = Theme.of(context).colorScheme;
     return async.when(
+      // Al volver se sigue viendo la lista mientras se pide de nuevo.
+      // "Reintentar" tras un error muestra la carga, y una recarga no deja a
+      // la vista la lista anterior.
+      skipLoadingOnRefresh: async.hasValue && !async.hasError,
+      skipLoadingOnReload: false,
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -545,12 +550,15 @@ class _ConfirmBookingDialog extends ConsumerWidget {
     final referrals = number.specialty.requiresReferral
         ? ref.watch(availableReferralsProvider)
         : null;
-    final referral = referrals?.hasValue == true && !referrals!.isLoading
-        ? _usableReferral(referrals.requireValue)
-        : null;
+    // El pase que se muestra se conserva mientras se vuelve a pedir, pero
+    // nunca tras un error: el dato que queda adentro puede estar viejo. Para
+    // confirmar hace falta además que no haya un pedido en curso.
+    final referral =
+        referrals == null || referrals.hasError || !referrals.hasValue
+        ? null
+        : _usableReferral(referrals.requireValue);
     final canConfirm =
-        referrals == null ||
-        (referrals.hasValue && !referrals.isLoading && referral != null);
+        referrals == null || (referral != null && !referrals.isLoading);
     return AlertDialog(
       scrollable: true,
       title: const Text('Confirmar consulta'),
@@ -566,6 +574,8 @@ class _ConfirmBookingDialog extends ConsumerWidget {
           if (referrals != null) ...[
             const SizedBox(height: 16),
             referrals.when(
+              skipLoadingOnRefresh: referrals.hasValue && !referrals.hasError,
+              skipLoadingOnReload: false,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => _ReferralsError(
                 message: error is ApiException
