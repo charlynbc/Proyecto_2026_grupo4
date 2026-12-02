@@ -226,14 +226,18 @@ para que la aplicación móvil pueda seguir arrancando.
   (`com.google.firebase.messaging.default_notification_channel_id`) y el ícono
   (`com.google.firebase.messaging.default_notification_icon`) que usa Firebase
   para los avisos que llegan con la app cerrada o en segundo plano.
-- **Ícono.** `android/app/src/main/res/drawable/ic_stat_notification.xml` es una cruz
-  médica blanca sobre fondo transparente. Android pinta el ícono chico de una
-  notificación solo con su silueta, así que tiene que ser un solo color, sin
-  degradados. Para cambiarlo se reemplaza ese archivo por otro vector de 24 dp
-  con `fillColor="#FFFFFFFF"`, o se agregan PNG blancos sobre transparente en
-  `drawable-mdpi` (24 px), `-hdpi` (36), `-xhdpi` (48), `-xxhdpi` (72) y
+- **Ícono.** `android/app/src/main/res/drawable/ic_stat_notification.xml` es la
+  silueta de la vara de Asclepio y la serpiente del logo, de un solo color y 24 dp,
+  blanca sobre fondo transparente. No lleva el sol, para que se lea a 24 dp.
+  Android pinta el ícono chico de una notificación solo con su silueta, así que
+  no puede tener degradados ni más de un color, y la pinta con el color del
+  sistema (no hay color de marca configurado). Si hay que reemplazarla, tiene que
+  seguir siendo un vector o un PNG blanco sobre transparente: para PNG se agregan
+  en `drawable-mdpi` (24 px), `-hdpi` (36), `-xhdpi` (48), `-xxhdpi` (72) y
   `-xxxhdpi` (96) con el mismo nombre. Se mantiene el nombre
-  `ic_stat_notification`, que es el que nombra el manifiesto.
+  `ic_stat_notification`, que es el que nombra el manifiesto. En algunos
+  fabricantes (por ejemplo Samsung One UI) la notificación desplegada muestra el
+  ícono de la aplicación y la silueta solo se ve en la barra de estado.
 - **`google-services.json`.** Es manual: se descarga de la consola de Firebase y se
   pone en `android/app/google-services.json`. No se versiona (está en
   `.gitignore`). Un APK compilado sin ese archivo funciona, pero no tiene push y
