@@ -1680,7 +1680,7 @@ Lista los avisos que el sistema guardó para el socio autenticado: agenda, cance
       "id": 15002,
       "tipo": "HISTORIA_ACTUALIZADA",
       "titulo": "Historia clínica actualizada",
-      "contenido": "Se registró la atención de tu consulta.",
+      "contenido": "Se agregó a tu historia clínica la consulta de Cardiología del 15/10/2026 con Marta Rodríguez.",
       "creadaEn": "2026-10-15T09:40:00-03:00",
       "consultaId": 9000,
       "atencionId": 4100
@@ -1694,7 +1694,7 @@ Lista los avisos que el sistema guardó para el socio autenticado: agenda, cance
 
 Sin avisos, `items` es `[]` y `total` es `0`. `total` cuenta los avisos que se listan (no los recordatorios futuros), solo los del socio autenticado. La respuesta lleva exactamente `items`, `page`, `size` y `total`, y cada item exactamente los siete campos de la tabla.
 
-El `contenido` de `HISTORIA_ACTUALIZADA` nunca incluye afección, tratamiento ni observaciones (arquitectura 8.2).
+El `contenido` de `HISTORIA_ACTUALIZADA` dice a qué consulta corresponde, con el texto «Se agregó a tu historia clínica la consulta de {especialidad} del {fecha} con {médico}.» (fecha `dd/mm/aaaa` y médico como nombre y apellido, el mismo formato que el aviso de agenda). Nunca incluye afección, tratamiento ni observaciones (arquitectura 8.2): la especialidad, la fecha y el médico no son datos clínicos. El título sigue siendo «Historia clínica actualizada» y es el mismo en el aviso, el asunto del correo y el título del push. Los avisos creados antes de este cambio conservan su texto anterior.
 
 **Errores**
 
