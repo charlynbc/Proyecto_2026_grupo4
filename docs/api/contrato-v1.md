@@ -316,7 +316,7 @@ Sin cuerpo. Revoca la sesión en el servidor y borra la cookie de renovación. E
 
 ```json
 {
-  "message": "Si su cédula se encuentra registrada, se le ha enviado un correo electrónico con las instrucciones."
+  "message": "Si tu cédula está registrada, te enviamos un correo electrónico con las instrucciones."
 }
 ```
 
@@ -626,9 +626,9 @@ Registra la persona en el padrón y deja la cuenta **pendiente de primer ingreso
 |---|---|---|
 | 400 | `CI_INVALIDA` | El dígito verificador no corresponde. |
 | 400 | `VALIDACION` | Falta un campo, el correo no tiene forma válida, `especialidadIds` falta con rol `MEDICO` o viene con otro rol, o alguna especialidad no existe. |
-| 409 | `DATOS_PERSONA_DISCORDANTES` | La CI ya existe y el nombre, el apellido o la fecha de nacimiento no coinciden. El administrador debe corregir primero el dato (RF-38, fuera de este contrato). |
-| 409 | `SOCIO_DUPLICADO` | La CI ya tiene cuenta de socio. |
-| 409 | `EMPLEADO_DUPLICADO` | La CI ya tiene una cuenta de empleado habilitada o pendiente que no fue inactivada. |
+| 409 | `DATOS_PERSONA_DISCORDANTES` | La cédula ya existe y el nombre, el apellido o la fecha de nacimiento no coinciden. El administrador debe corregir primero el dato (RF-38, fuera de este contrato). |
+| 409 | `SOCIO_DUPLICADO` | La cédula ya tiene cuenta de socio. |
+| 409 | `EMPLEADO_DUPLICADO` | La cédula ya tiene una cuenta de empleado habilitada o pendiente que no fue inactivada. |
 
 <a id="e12"></a>
 #### #12 · `GET /api/usuarios`
@@ -2362,7 +2362,7 @@ Aplica el cambio de correo pendiente. El enlace es de un solo uso, válido 24 ho
 
 ```json
 {
-  "message": "Si su cédula se encuentra registrada, se le ha enviado un correo electrónico con las instrucciones."
+  "message": "Si tu cédula está registrada, te enviamos un correo electrónico con las instrucciones."
 }
 ```
 
@@ -2946,8 +2946,8 @@ Qué hace el cliente por status: `401` fuera del login → intenta `refresh` una
 | 409 | `CONSULTORIO_DUPLICADO` | #9, #60 | Nombre o número repetido (normalizado). |
 | 400 | `CI_INVALIDA` | #11, #58 | Dígito verificador incorrecto. |
 | 409 | `DATOS_PERSONA_DISCORDANTES` | #11 | CI existente con nombre, apellido o fecha de nacimiento distintos. |
-| 409 | `SOCIO_DUPLICADO` | #11 | La CI ya tiene cuenta de socio. |
-| 409 | `EMPLEADO_DUPLICADO` | #11 | La CI ya tiene cuenta de empleado habilitada o pendiente. |
+| 409 | `SOCIO_DUPLICADO` | #11 | La cédula ya tiene cuenta de socio. |
+| 409 | `EMPLEADO_DUPLICADO` | #11 | La cédula ya tiene cuenta de empleado habilitada o pendiente. |
 | 400 | `IMAGEN_INVALIDA` | #65 | Una imagen supera 5 MB o se excede el límite multipart. |
 | 503 | `ALMACENAMIENTO_NO_DISPONIBLE` | #65 a #67 | No se pudo acceder a Storage o firmar la imagen. |
 | 400 | `CSV_INVALIDO` | #52 a #57 | Archivo ausente, vacío, no UTF-8, cabeceras incorrectas, más de 1 MB o 1000 filas. |
