@@ -1879,6 +1879,8 @@ Consultas del período por estado, según la **fecha de la consulta** (`turno.fe
 
 Parámetros opcionales `desde` y `hasta` (`YYYY-MM-DD`, inclusivos); sin ellos, el mes en curso. Fechas inválidas o `desde > hasta`: `400 VALIDACION`.
 
+Parámetro opcional `agruparPor`: `ESPECIALIDAD`, `MEDICO`, `CONSULTORIO` o `FECHA` (se ignoran mayúsculas y espacios de los extremos; vacío o en blanco equivale a no enviarlo). Cualquier otro valor: `400 VALIDACION` con el mensaje `agruparPor debe ser ESPECIALIDAD, MEDICO, CONSULTORIO o FECHA`, antes de consultar la base. **Sin `agruparPor` la respuesta es exactamente la de siempre** (ver abajo); con él se agregan, al final, `agruparPor` e `items` (ver "Con `agruparPor`").
+
 **Respuesta 200**
 
 ```json
@@ -1902,6 +1904,42 @@ Parámetros opcionales `desde` y `hasta` (`YYYY-MM-DD`, inclusivos); sin ellos, 
 ```
 
 `totalConsultas` cero: `porcentajeCancelacion` es `null` y `porcentajeCancelacionTexto` es `"Sin datos"`. Con consultas y ninguna cancelada por el socio: `0` y `"0 %"`. No incluye datos de pacientes.
+
+**Con `agruparPor`** (ejemplo `ESPECIALIDAD`): los campos de arriba no cambian (`estados`, `totalConsultas`, `canceladasPorSocio` y los porcentajes siguen siendo los del período completo) y se agregan al final:
+
+```json
+{
+  "agruparPor": "ESPECIALIDAD",
+  "items": [
+    {
+      "id": 3,
+      "nombre": "Cardiología",
+      "apellido": null,
+      "ubicacion": null,
+      "fecha": null,
+      "estados": {
+        "AGENDADA": 10, "ATENDIDA": 30, "CANCELADA_SOCIO": 4, "CANCELADA_INSTITUCION": 1,
+        "NO_ASISTIO": 3, "NO_ATENDIDA": 1, "NO_SE_PRESENTO": 1
+      },
+      "total": 50
+    }
+  ]
+}
+```
+
+- `agruparPor` va en mayúsculas, sin espacios. Los campos `id`, `nombre`, `apellido`, `ubicacion`, `fecha`, `estados` y `total` están **siempre** presentes en cada item; los que no aplican a la agrupación valen `null`.
+- `estados` de cada item tiene las siete claves de siempre, en el mismo orden, aunque valgan 0. `total` es la cantidad de consultas del grupo (suma de sus siete estados).
+- Los grupos sin consultas en el período no aparecen: sin consultas, `items` es `[]`.
+- Cada consulta cae en un solo grupo, así que, por estado, la suma de los items es igual a `estados` del nivel superior.
+
+| `agruparPor` | `id` | `nombre` | `apellido` | `ubicacion` | `fecha` | Orden de `items` |
+|---|---|---|---|---|---|---|
+| `ESPECIALIDAD` | id de la especialidad | nombre de la especialidad | `null` | `null` | `null` | `total` descendente, luego `nombre`, `apellido`, `id` ascendentes |
+| `MEDICO` | id de cuenta del médico | nombre del médico | apellido del médico | `null` | `null` | igual que `ESPECIALIDAD` |
+| `CONSULTORIO` | id del consultorio del turno | nombre del consultorio | `null` | ubicación del consultorio | `null` | igual que `ESPECIALIDAD` |
+| `FECHA` | `null` | `null` | `null` | `null` | día de la consulta (`YYYY-MM-DD`) | `fecha` ascendente |
+
+El período se aplica igual que sin agrupar (`turno.fecha`). Se agrupa por identificador, así que dos médicos con el mismo nombre quedan separados. El consultorio es el del turno de esa fecha, no el del patrón semanal. Las consultas canceladas por suspensión de la fecha o por el médico siguen contando como `CANCELADA_INSTITUCION`. **`FECHA` no tiene tope:** devuelve a lo sumo una fila por día calendario con consultas dentro del período, así que el tamaño lo acota el rango pedido.
 
 <a id="e69"></a>
 #### #69 · `GET /api/estadisticas/inasistencias`
