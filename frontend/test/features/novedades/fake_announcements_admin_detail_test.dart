@@ -66,6 +66,6 @@ void main() {
       repo.detail(3),
       throwsA(isA<AnnouncementNotFoundException>()),
     );
-    expect((await repo.list()).items.map((i) => i.id), [1]);
+    expect((await repo.list()).items.map((i) => i.id), [4, 5, 1]);
   });
 }

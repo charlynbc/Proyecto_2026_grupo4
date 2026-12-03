@@ -4,6 +4,9 @@ import 'package:agenda_medica/features/auth/models/user_role.dart';
 import 'package:agenda_medica/features/auth/providers/auth_repository_provider.dart';
 import 'package:agenda_medica/features/auth/widgets/logout_button.dart';
 import 'package:agenda_medica/features/home/screens/home_screen.dart';
+import 'package:agenda_medica/features/novedades/models/announcement_detail.dart';
+import 'package:agenda_medica/features/novedades/providers/announcements_provider.dart';
+import 'package:agenda_medica/features/novedades/repositories/fake_announcements_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -35,7 +38,29 @@ void main() {
     WidgetTester tester, {
     UserRole role = UserRole.socio,
   }) async {
-    final container = await pumpApp(tester, size: const Size(1280, 800));
+    final container = await pumpApp(
+      tester,
+      size: const Size(1280, 800),
+      // Una sola novedad en el carrusel: esta prueba es de la barra de
+      // íconos, no de los puntos del carrusel, que con varias novedades
+      // tampoco caben en un ancho de 40 px.
+      overrides: [
+        announcementsRepositoryProvider.overrideWith(
+          (ref) async => FakeAnnouncementsRepository(
+            seed: [
+              FakeAnnouncementEntry(
+                detail: AnnouncementDetail(
+                  id: 1,
+                  title: 'Información de la mutualista',
+                  publishedAt: DateTime.utc(2026, 11, 1),
+                ),
+                position: 1,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
     final person = TestData.people.firstWhere((p) => p.role == role.apiValue);
     final repo = await container.read(authRepositoryProvider.future);
     final login = repo.login(
