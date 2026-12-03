@@ -18,6 +18,7 @@ import uy.edu.proyecto.backend.atencion.ResultadoConsultaResponse.PaseDTO;
 import uy.edu.proyecto.backend.especialidad.Especialidad;
 import uy.edu.proyecto.backend.exception.ApiException;
 import uy.edu.proyecto.backend.notificacion.NotificacionEnvios;
+import uy.edu.proyecto.backend.notificacion.NotificacionTextos;
 import uy.edu.proyecto.backend.parametro.ParametroService;
 
 @Service
@@ -149,7 +150,17 @@ public class AtencionService {
         }
         // Los envios se crean en esta transaccion y se entregan despues del commit:
         // una falla del correo o del push no revierte el resultado (RNF-24).
-        Long notificacionId = repository.crearNotificacionHistoriaActualizada(consultaId);
+        // El texto dice a que consulta corresponde con los datos que ya trajo el bloqueo de
+        // la consulta; no lleva datos clinicos.
+        Long notificacionId = repository.crearNotificacionHistoriaActualizada(
+                consultaId,
+                NotificacionTextos.cuerpoHistoriaActualizada(
+                        consulta.especialidad(),
+                        NotificacionTextos.medico(
+                                consulta.medicoNombre(), consulta.medicoApellido()),
+                        consulta.fecha()
+                )
+        );
         envios.solicitar(notificacionId, socioId);
 
         return new ResultadoConsultaResponse(
