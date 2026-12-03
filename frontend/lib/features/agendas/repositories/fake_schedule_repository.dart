@@ -22,11 +22,12 @@ class FakeScheduleRepository implements ScheduleRepository {
     this.latency = const Duration(milliseconds: 300),
     DateTime? today,
     List<ScheduleEntry>? entries,
+    this.clock,
   }) : _entries = entries != null
            ? List.of(entries)
            : _seed(today ?? UruguayTime.today());
 
-  FakeScheduleRepository._(this.latency, this._entries);
+  FakeScheduleRepository._(this.latency, this._entries, this.clock);
 
   /// Las mismas cinco consultas de hoy, pero con las dos agendadas puestas
   /// respecto de [clock] (por defecto, la hora real): la 9001 empieza dentro de
@@ -39,12 +40,19 @@ class FakeScheduleRepository implements ScheduleRepository {
   factory FakeScheduleRepository.relativeTo({
     Duration latency = const Duration(milliseconds: 300),
     DateTime Function()? clock,
-  }) => FakeScheduleRepository._(
-    latency,
-    _relativeSeed((clock ?? DateTime.now)()),
-  );
+  }) {
+    final now = clock ?? DateTime.now;
+    return FakeScheduleRepository._(latency, _relativeSeed(now()), now);
+  }
 
   final Duration latency;
+
+  /// El reloj con el que se calcula `cancelable`, como el servidor. Sin reloj
+  /// no se manda el campo: así se arman las consultas fijas de las pruebas.
+  final DateTime Function()? clock;
+
+  /// La anticipación mínima del servidor (por defecto, 2 horas).
+  static const Duration _cancellationDeadline = Duration(hours: 2);
   final List<ScheduleEntry> _entries;
 
   /// Permite buscar consultas desde el fake de cancelación del funcionario.
@@ -106,13 +114,43 @@ class FakeScheduleRepository implements ScheduleRepository {
 
     final start = filters.page * filters.size;
     final end = start + filters.size;
+    final items = start >= matching.length
+        ? const <ScheduleEntry>[]
+        : matching.sublist(start, end.clamp(0, matching.length));
     return SchedulePage(
-      items: start >= matching.length
-          ? const []
-          : matching.sublist(start, end.clamp(0, matching.length)),
+      items: [for (final entry in items) _withCancelable(entry)],
       page: filters.page,
       size: filters.size,
       total: matching.length,
+    );
+  }
+
+  /// La consulta con `cancelable` resuelto como el servidor: `true` solo si
+  /// está agendada y su inicio no es antes de ahora más la anticipación
+  /// mínima (el límite exacto es cancelable). Sin reloj queda como está.
+  ScheduleEntry _withCancelable(ScheduleEntry entry) {
+    final now = clock;
+    if (now == null) return entry;
+    final start = UruguayTime.fromUruguay(
+      entry.date,
+      entry.startMinutes ~/ 60,
+      entry.startMinutes % 60,
+    );
+    final cancelable =
+        entry.status == 'AGENDADA' &&
+        !start.isBefore(now().add(_cancellationDeadline));
+    return ScheduleEntry(
+      appointmentId: entry.appointmentId,
+      member: entry.member,
+      doctor: entry.doctor,
+      specialty: entry.specialty,
+      date: entry.date,
+      startMinutes: entry.startMinutes,
+      endMinutes: entry.endMinutes,
+      clinic: entry.clinic,
+      status: entry.status,
+      arrivedAt: entry.arrivedAt,
+      cancelable: cancelable,
     );
   }
 
