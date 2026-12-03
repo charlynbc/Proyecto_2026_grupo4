@@ -47,6 +47,9 @@ class EstadisticaConsultaRepositoryTest {
         assertTrue(consulta.contains("EXISTS"));
         assertFalse(consulta.contains("LEFT JOIN"));
         assertTrue(consulta.contains("GROUP BY 1"));
+        // El estado efectivo sale del fragmento unico y las palabras clave quedan separadas.
+        assertTrue(consulta.contains(EstadoEfectivoSql.CASE_ESTADO_EFECTIVO));
+        assertFalse(SqlTestUtil.hayPalabraPegada(consulta));
         // Sin datos de pacientes.
         assertFalse(consulta.contains("persona"));
         assertFalse(consulta.contains("correo"));

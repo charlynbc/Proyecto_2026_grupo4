@@ -16,22 +16,9 @@ public class EstadisticaConsultaRepository {
     // AGENDADA sin resultado cuyo dia ya termino (turno.fecha < hoy) es NO_ATENDIDA si el socio tiene aviso
     // de llegada ese dia y NO_ASISTIO si no. Nada se persiste. Cada fila de consulta se une por clave
     // primaria con un unico numero y turno, y el aviso se consulta con EXISTS: no hay duplicados.
+    // El CASE esta en EstadoEfectivoSql y se une con formatted (nunca con "+" pegado a un bloque de texto).
     private static final String SQL = """
-            SELECT CASE
-                       WHEN c.estado = 'AGENDADA'
-                            AND c.fecha_resultado IS NULL
-                            AND t.fecha < ? THEN
-                           CASE
-                               WHEN EXISTS (
-                                   SELECT 1
-                                   FROM public.aviso_llegada a
-                                   WHERE a.id_socio = c.id_socio
-                                     AND a.fecha = t.fecha
-                               ) THEN 'NO_ATENDIDA'
-                               ELSE 'NO_ASISTIO'
-                           END
-                       ELSE c.estado
-                   END AS estado_efectivo,
+            SELECT %s AS estado_efectivo,
                    COUNT(*) AS cantidad
             FROM public.consulta c
             JOIN public.numero n ON n.id_numero = c.id_numero
@@ -39,7 +26,7 @@ public class EstadisticaConsultaRepository {
             WHERE t.fecha >= ?
               AND t.fecha <= ?
             GROUP BY 1
-            """;
+            """.formatted(EstadoEfectivoSql.CASE_ESTADO_EFECTIVO);
 
     private final JdbcTemplate jdbcTemplate;
 
