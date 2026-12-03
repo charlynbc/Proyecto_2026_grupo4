@@ -264,7 +264,7 @@ class CsvArchivoTest {
 
         assertEquals("La primera fila tiene columnas con espacios al principio "
                 + "o al final: 'nombre ', ' requiere_pase'. "
-                + "Borre esos espacios y vuelva a cargar el archivo.",
+                + "Borrá esos espacios y volvé a cargar el archivo.",
                 error.getMessage());
     }
 
@@ -275,7 +275,7 @@ class CsvArchivoTest {
 
         assertEquals("La primera fila tiene columnas con espacios al principio "
                 + "o al final: ' nombre'. "
-                + "Borre esos espacios y vuelva a cargar el archivo.",
+                + "Borrá esos espacios y volvé a cargar el archivo.",
                 error.getMessage());
     }
 
@@ -286,7 +286,7 @@ class CsvArchivoTest {
 
         assertEquals("La primera fila tiene columnas sin nombre (posición 3). "
                 + "Puede ser un separador de más al final: "
-                + "bórrelo y vuelva a cargar el archivo.",
+                + "borralo y volvé a cargar el archivo.",
                 error.getMessage());
     }
 
@@ -297,7 +297,7 @@ class CsvArchivoTest {
 
         assertEquals("La primera fila tiene columnas sin nombre (posición 3). "
                 + "Puede ser un separador de más al final: "
-                + "bórrelo y vuelva a cargar el archivo.",
+                + "borralo y volvé a cargar el archivo.",
                 error.getMessage());
     }
 
@@ -308,7 +308,7 @@ class CsvArchivoTest {
 
         assertEquals("La primera fila tiene columnas sin nombre (posiciones 3, 4). "
                 + "Puede ser un separador de más al final: "
-                + "bórrelo y vuelva a cargar el archivo.",
+                + "borralo y volvé a cargar el archivo.",
                 error.getMessage());
     }
 
@@ -330,7 +330,7 @@ class CsvArchivoTest {
 
         assertEquals("La primera fila tiene columnas con espacios al principio "
                 + "o al final: 'nombre '. "
-                + "Borre esos espacios y vuelva a cargar el archivo.",
+                + "Borrá esos espacios y volvé a cargar el archivo.",
                 error.getMessage());
     }
 
@@ -347,15 +347,15 @@ class CsvArchivoTest {
         assertEquals("CSV_INVALIDO", error.getCode());
         assertEquals("El archivo no está guardado con codificación UTF-8, "
                 + "por eso las tildes y las eñes no se leen bien. "
-                + "Guárdelo de nuevo como CSV UTF-8 (en Excel: Guardar como, "
-                + "tipo CSV UTF-8 delimitado por comas) y vuelva a cargarlo.",
+                + "Guardalo de nuevo como CSV UTF-8 (en Excel: Guardar como, "
+                + "tipo CSV UTF-8 delimitado por comas) y volvé a cargarlo.",
                 error.getMessage());
     }
 
     private static final String MENSAJE_UTF16 =
             "El archivo está guardado como Unicode (UTF-16) y no se puede leer. "
-                    + "Guárdelo de nuevo como CSV UTF-8 (en Excel: Guardar como, "
-                    + "tipo CSV UTF-8 delimitado por comas) y vuelva a cargarlo.";
+                    + "Guardalo de nuevo como CSV UTF-8 (en Excel: Guardar como, "
+                    + "tipo CSV UTF-8 delimitado por comas) y volvé a cargarlo.";
 
     private static ApiException rechazoDeLectura(byte[] bytes) {
         var archivo = new MockMultipartFile("archivo", "a.csv", "text/csv", bytes);

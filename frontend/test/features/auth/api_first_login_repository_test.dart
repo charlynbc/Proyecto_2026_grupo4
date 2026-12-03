@@ -159,7 +159,7 @@ void main() {
       final repo = _repo(
         _Adapter(400, {
           'code': 'VALIDACION',
-          'message': 'Los datos de activacion no son validos',
+          'message': 'Los datos de activación no son válidos',
         }),
       );
 
@@ -169,7 +169,7 @@ void main() {
           isA<AuthException>().having(
             (e) => e.message,
             'message',
-            'Los datos de activacion no son validos',
+            'Los datos de activación no son válidos',
           ),
         ),
       );

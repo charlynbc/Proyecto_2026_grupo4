@@ -9,7 +9,7 @@ import '../../helpers/pump_app.dart';
 import 'recovery_test_support.dart';
 
 const _requestedMessage =
-    'Si su cédula se encuentra registrada, se le ha enviado un correo '
+    'Si tu cédula está registrada, te enviamos un correo '
     'electrónico con las instrucciones.';
 
 Finder get _ciField => find.byType(TextFormField);

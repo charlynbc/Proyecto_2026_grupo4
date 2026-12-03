@@ -45,7 +45,7 @@ public class AuthService {
             throw new ApiException(
                     HttpStatus.UNAUTHORIZED,
                     "REFRESH_FALTANTE",
-                    "La sesion no es valida"
+                    "La sesión no es válida"
             );
         }
 
@@ -134,7 +134,7 @@ public class AuthService {
         return new ApiException(
                 HttpStatus.UNAUTHORIZED,
                 "CREDENCIALES_INVALIDAS",
-                "La cedula o la contrasena no son correctas. Revisa los datos e intenta de nuevo."
+                "La cédula o la contraseña no son correctas. Revisá los datos e intentá de nuevo."
         );
     }
 

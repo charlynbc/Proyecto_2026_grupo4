@@ -4,7 +4,7 @@ import 'auth_repository.dart';
 /// Texto fijo que se muestra al pedir el enlace de primer ingreso, exista o
 /// no la cuenta (RF-02, CU 3.1.2 paso 5).
 const String kFirstLoginRequestedMessage =
-    'Si su cédula se encuentra registrada, se le ha enviado un correo '
+    'Si tu cédula está registrada, te enviamos un correo '
     'electrónico con las instrucciones.';
 
 /// Mínimo de caracteres de la contraseña (CU 3.1.2, parámetro 3.1.3).

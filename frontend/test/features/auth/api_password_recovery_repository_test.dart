@@ -62,7 +62,7 @@ void main() {
     test('manda la cédula y el acceso SOCIO a la ruta del backend', () async {
       final adapter = _Adapter(202, {
         'message':
-            'Si su cédula se encuentra registrada, se le ha enviado un correo '
+            'Si tu cédula está registrada, te enviamos un correo '
             'electrónico con las instrucciones.',
       });
 

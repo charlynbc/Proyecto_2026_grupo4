@@ -142,12 +142,12 @@ class FakeUserImportRepository implements UserImportRepository {
     }
 
     ci = values[0].replaceAll(RegExp(r'[.\-]'), '');
-    if (!isValidUruguayanCi(ci)) return fail('La CI no es valida');
+    if (!isValidUruguayanCi(ci)) return fail('La cédula no es válida');
 
     if (!_email.hasMatch(values[4])) {
-      return fail('El correo no tiene un formato valido');
+      return fail('El correo no tiene un formato válido');
     }
-    if (role == null) return fail('El rol indicado no es valido');
+    if (role == null) return fail('El rol indicado no es válido');
 
     final birthDate = _parseDate(values[3]);
     if (birthDate == null) {
@@ -159,16 +159,16 @@ class FakeUserImportRepository implements UserImportRepository {
         if (name.trim().isNotEmpty) name.trim(),
     ];
     if (role == UserRole.medico && specialtyNames.isEmpty) {
-      return fail('Un medico requiere al menos una especialidad');
+      return fail('Un médico requiere al menos una especialidad');
     }
     if (role != UserRole.medico && specialtyNames.isNotEmpty) {
-      return fail('Las especialidades solo corresponden a medicos');
+      return fail('Las especialidades solo corresponden a médicos');
     }
 
     final first = seen['$ci|${role.apiValue}'];
     if (first != null) {
       return fail(
-        'Fila repetida (misma CI y rol). Primera aparición válida en fila '
+        'Fila repetida (misma cédula y rol). Primera aparición válida en fila '
         '$first',
       );
     }
@@ -225,7 +225,7 @@ class FakeUserImportRepository implements UserImportRepository {
           !sameBirthDate) {
         return confirm
             ? const MismatchedPersonDataException().message
-            : 'La CI ya esta registrada con otros datos personales';
+            : 'La cédula ya está registrada con otros datos personales';
       }
     }
 
@@ -233,14 +233,14 @@ class FakeUserImportRepository implements UserImportRepository {
       if (sameCi.any((a) => a.role == UserRole.socio)) {
         return confirm
             ? const DuplicateMemberException().message
-            : 'La CI ya tiene una cuenta de socio';
+            : 'La cédula ya tiene una cuenta de socio';
       }
     } else if (sameCi.any(
       (a) => a.role != UserRole.socio && a.status == AccountStatus.active,
     )) {
       return confirm
           ? const DuplicateStaffException().message
-          : 'La CI ya tiene una cuenta de empleado habilitada';
+          : 'La cédula ya tiene una cuenta de empleado habilitada';
     }
     return null;
   }

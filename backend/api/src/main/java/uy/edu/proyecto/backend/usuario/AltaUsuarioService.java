@@ -39,7 +39,7 @@ public class AltaUsuarioService {
                 .orElseThrow(() -> error(
                         HttpStatus.BAD_REQUEST,
                         "CI_INVALIDA",
-                        "La CI no es valida"
+                        "La cédula no es válida"
                 ));
         String nombre = request.nombre().trim();
         String apellido = request.apellido().trim();
@@ -71,7 +71,7 @@ public class AltaUsuarioService {
             throw error(
                     HttpStatus.CONFLICT,
                     "DATOS_PERSONA_DISCORDANTES",
-                    "La CI ya esta registrada con otros datos personales"
+                    "La cédula ya está registrada con otros datos personales"
             );
         }
 
@@ -79,7 +79,7 @@ public class AltaUsuarioService {
             throw error(
                     HttpStatus.CONFLICT,
                     "SOCIO_DUPLICADO",
-                    "La CI ya tiene una cuenta de socio"
+                    "La cédula ya tiene una cuenta de socio"
             );
         }
 
@@ -88,7 +88,7 @@ public class AltaUsuarioService {
             throw error(
                     HttpStatus.CONFLICT,
                     "EMPLEADO_DUPLICADO",
-                    "La CI ya tiene una cuenta de empleado habilitada"
+                    "La cédula ya tiene una cuenta de empleado habilitada"
             );
         }
 
@@ -107,8 +107,8 @@ public class AltaUsuarioService {
                     HttpStatus.CONFLICT,
                     rol.equals("SOCIO") ? "SOCIO_DUPLICADO" : "EMPLEADO_DUPLICADO",
                     rol.equals("SOCIO")
-                            ? "La CI ya tiene una cuenta de socio"
-                            : "La CI ya tiene una cuenta de empleado habilitada"
+                            ? "La cédula ya tiene una cuenta de socio"
+                            : "La cédula ya tiene una cuenta de empleado habilitada"
             );
         }
 
@@ -149,23 +149,23 @@ public class AltaUsuarioService {
             throw validacion("Un campo supera la longitud permitida");
         }
         if (!CORREO.matcher(request.correo().trim()).matches()) {
-            throw validacion("El correo no tiene un formato valido");
+            throw validacion("El correo no tiene un formato válido");
         }
         if (!ROLES.contains(request.rol().trim())) {
-            throw validacion("El rol indicado no es valido");
+            throw validacion("El rol indicado no es válido");
         }
     }
 
     private void validarEspecialidades(String rol, List<Long> ids) {
         if (rol.equals("MEDICO") && ids.isEmpty()) {
-            throw validacion("Un medico requiere al menos una especialidad");
+            throw validacion("Un médico requiere al menos una especialidad");
         }
         if (!rol.equals("MEDICO") && !ids.isEmpty()) {
-            throw validacion("Las especialidades solo corresponden a medicos");
+            throw validacion("Las especialidades solo corresponden a médicos");
         }
         if (!ids.isEmpty()
                 && repository.especialidadesExistentes(ids).size() != ids.size()) {
-            throw validacion("Una o mas especialidades no existen");
+            throw validacion("Una o más especialidades no existen");
         }
     }
 

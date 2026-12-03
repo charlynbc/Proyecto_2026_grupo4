@@ -287,6 +287,14 @@ void main() {
   });
 
   group('pedir el enlace', () {
+    test('el aviso de pedido enviado está en voseo y con tildes', () {
+      expect(
+        kFirstLoginRequestedMessage,
+        'Si tu cédula está registrada, te enviamos un correo electrónico con '
+        'las instrucciones.',
+      );
+    });
+
     testWidgets('muestra siempre el mismo mensaje y envía cédula y acceso', (
       tester,
     ) async {

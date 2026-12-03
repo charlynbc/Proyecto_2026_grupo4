@@ -66,8 +66,8 @@ public final class CsvArchivo {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
                     "CSV_INVALIDO",
-                    "No se pudo leer el archivo. Vuelva a seleccionarlo e"
-                            + " intente de nuevo."
+                    "No se pudo leer el archivo. Volvé a seleccionarlo e"
+                            + " intentá de nuevo."
             );
         }
 
@@ -99,8 +99,8 @@ public final class CsvArchivo {
     }
 
     private static final String COMO_GUARDAR_UTF8 =
-            "Guárdelo de nuevo como CSV UTF-8 (en Excel: Guardar como, tipo"
-                    + " CSV UTF-8 delimitado por comas) y vuelva a cargarlo.";
+            "Guardalo de nuevo como CSV UTF-8 (en Excel: Guardar como, tipo"
+                    + " CSV UTF-8 delimitado por comas) y volvé a cargarlo.";
 
     /**
      * UTF-16 se reconoce por su marca inicial (FF FE o FE FF) o por tener
@@ -240,7 +240,7 @@ public final class CsvArchivo {
                             + String.join(", ", sinNombre.stream()
                                     .map(String::valueOf).toList())
                             + "). Puede ser un separador de más al final:"
-                            + " bórrelo y vuelva a cargar el archivo."
+                            + " borralo y volvé a cargar el archivo."
             );
         }
 
@@ -248,7 +248,7 @@ public final class CsvArchivo {
             throw cabeceraInvalida(
                     "La primera fila tiene columnas con espacios al principio"
                             + " o al final: " + String.join(", ", conEspacios)
-                            + ". Borre esos espacios y vuelva a cargar el"
+                            + ". Borrá esos espacios y volvé a cargar el"
                             + " archivo."
             );
         }

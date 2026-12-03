@@ -3,7 +3,7 @@ import '../models/access_type.dart';
 /// Texto fijo que se muestra al pedir el enlace de recuperación, exista o no
 /// la cuenta (RF-05, RNF-10: no confirma si la cuenta existe).
 const String kPasswordRecoveryRequestedMessage =
-    'Si su cédula se encuentra registrada, se le ha enviado un correo '
+    'Si tu cédula está registrada, te enviamos un correo '
     'electrónico con las instrucciones.';
 
 /// Aviso del login después de elegir la contraseña nueva (`recuperada=1`).
