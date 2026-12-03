@@ -13,8 +13,9 @@ import 'appointment_statistics_repository.dart';
 /// Con una agrupación suma `agruparPor` e `items` con los mismos totales de
 /// arriba repartidos entre los grupos: cada columna de estados suma el total
 /// del estado. Especialidad, médico y consultorio van de mayor a menor total
-/// y luego por nombre, como los manda el servidor. Un período de un solo día
-/// no tiene grupos.
+/// y luego por nombre, como los manda el servidor. Por fecha hay un grupo por
+/// día hábil del período (hasta 15, de más antiguo a más nuevo) con los totales
+/// repartidos en partes enteras. Un período de un solo día no tiene grupos.
 class FakeAppointmentStatisticsRepository
     implements AppointmentStatisticsRepository {
   FakeAppointmentStatisticsRepository({
@@ -83,6 +84,9 @@ class FakeAppointmentStatisticsRepository
     ),
   ];
 
+  /// Los días que se muestran por fecha como máximo.
+  static const _maxDays = 15;
+
   static String _day(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-'
       '${date.month.toString().padLeft(2, '0')}-'
@@ -101,14 +105,66 @@ class FakeAppointmentStatisticsRepository
     'total': row.total,
   };
 
+  /// Los días hábiles (de lunes a viernes) de [start] a [end], los primeros
+  /// [_maxDays], de más antiguo a más nuevo.
+  static List<DateTime> _weekdays(DateTime start, DateTime end) {
+    final days = <DateTime>[];
+    for (
+      var day = start;
+      !day.isAfter(end) && days.length < _maxDays;
+      day = DateTime.utc(day.year, day.month, day.day + 1)
+    ) {
+      if (day.weekday != DateTime.saturday && day.weekday != DateTime.sunday) {
+        days.add(day);
+      }
+    }
+    return days;
+  }
+
+  /// Reparte los totales de arriba entre los días: cada estado, en partes
+  /// enteras, y el resto a los primeros días. Las columnas siguen sumando el
+  /// total de cada estado.
+  static List<Map<String, dynamic>> _dayItems(DateTime start, DateTime end) {
+    final days = _weekdays(start, end);
+    final totals = [for (final row in _specialties) row.counts].fold<List<int>>(
+      List.filled(kStatisticsStatusOrder.length, 0),
+      (sum, counts) => [
+        for (var i = 0; i < sum.length; i++) sum[i] + counts[i],
+      ],
+    );
+    return [
+      for (var d = 0; d < days.length; d++)
+        {
+          ..._item(
+            _Row(
+              id: 0,
+              name: '',
+              counts: [
+                for (final count in totals)
+                  count ~/ days.length + (d < count % days.length ? 1 : 0),
+              ],
+            ),
+          ),
+          'id': null,
+          'nombre': null,
+          'fecha': _day(days[d]),
+        },
+    ];
+  }
+
   /// Los grupos de [grouping] ya en el orden del servidor.
-  static List<Map<String, dynamic>> _items(AppointmentGrouping grouping) {
+  static List<Map<String, dynamic>> _items(
+    AppointmentGrouping grouping,
+    DateTime start,
+    DateTime end,
+  ) {
     final rows = switch (grouping) {
       AppointmentGrouping.specialty => _specialties,
       AppointmentGrouping.doctor => _doctors,
       AppointmentGrouping.clinic => _clinics,
-      AppointmentGrouping.date => const <_Row>[],
+      AppointmentGrouping.date => null,
     };
+    if (rows == null) return _dayItems(start, end);
     return [for (final row in rows) _item(row)];
   }
 
@@ -148,7 +204,9 @@ class FakeAppointmentStatisticsRepository
       'porcentajeCancelacionTexto': oneDay ? 'Sin datos' : '10 %',
       if (grouping != null) ...{
         'agruparPor': grouping.apiValue,
-        'items': oneDay ? <Map<String, dynamic>>[] : _items(grouping),
+        'items': oneDay
+            ? <Map<String, dynamic>>[]
+            : _items(grouping, start, end),
       },
     });
   }

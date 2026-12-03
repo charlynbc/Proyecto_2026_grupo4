@@ -1,6 +1,7 @@
 import 'package:agenda_medica/features/estadisticas/consultas/models/appointment_statistics.dart';
 import 'package:agenda_medica/features/estadisticas/consultas/providers/appointment_statistics_provider.dart';
 import 'package:agenda_medica/features/estadisticas/consultas/repositories/appointment_statistics_repository.dart';
+import 'package:agenda_medica/features/estadisticas/consultas/repositories/fake_appointment_statistics_repository.dart';
 import 'package:agenda_medica/features/estadisticas/tabs/appointment_statistics_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -306,6 +307,57 @@ void main() {
       }
       expect(node.label, expected.toString());
       handle.dispose();
+    });
+  });
+
+  group('por fecha con el fake', () {
+    testWidgets('la primera tarjeta es el primer día y van en orden', (
+      tester,
+    ) async {
+      final repository = FakeAppointmentStatisticsRepository(
+        latency: Duration.zero,
+        clock: () => DateTime.utc(2026, 10, 14, 15),
+      );
+      await _pump(tester, repository, size: const Size(900, 12000));
+      await tester.enterText(find.byKey(const Key('stats-from')), '05/10/2026');
+      await tester.enterText(find.byKey(const Key('stats-to')), '20/10/2026');
+      await tester.pumpAndSettle();
+      await _pick(tester, 'Fecha');
+
+      expect(_cards(), findsNWidgets(12));
+      expect(_textIn(_card(0), '05/10/2026'), findsOneWidget);
+      expect(_textIn(_card(11), '20/10/2026'), findsOneWidget);
+      // De arriba hacia abajo, de más antiguo a más nuevo.
+      final tops = [
+        for (var i = 0; i < 12; i++) tester.getTopLeft(_card(i)).dy,
+      ];
+      expect([...tops]..sort(), tops);
+      // No hay "Ver más" con menos de 21.
+      expect(find.byKey(const Key('stats-groups-more')), findsNothing);
+    });
+
+    testWidgets('con más de 20 días se pagina de a 20', (tester) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.date, [
+          for (var i = 0; i < 45; i++)
+            groupOf(date: DateTime.utc(2026, 10, 1).add(Duration(days: i))),
+        ]),
+      );
+      await _pump(tester, repository, size: const Size(900, 20000));
+      await _pick(tester, 'Fecha');
+
+      expect(_cards(), findsNWidgets(20));
+      expect(_textIn(_card(0), '01/10/2026'), findsOneWidget);
+      expect(_shown(tester), 'Mostrando 20 de 45');
+
+      await tester.tap(find.byKey(const Key('stats-groups-more')));
+      await tester.pumpAndSettle();
+      expect(_cards(), findsNWidgets(40));
+      await tester.tap(find.byKey(const Key('stats-groups-more')));
+      await tester.pumpAndSettle();
+      expect(_cards(), findsNWidgets(45));
+      expect(_textIn(_card(44), '14/11/2026'), findsOneWidget);
+      expect(find.byKey(const Key('stats-groups-more')), findsNothing);
     });
   });
 
