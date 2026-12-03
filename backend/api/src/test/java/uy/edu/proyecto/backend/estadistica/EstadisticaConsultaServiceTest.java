@@ -57,6 +57,40 @@ class EstadisticaConsultaServiceTest {
     }
 
     @Test
+    void unAgruparPorInvalidoSeRechazaSinConsultarLaBase() {
+        EstadisticaConsultaService servicio = servicioA("2026-10-15T12:00:00Z");
+
+        for (String invalido : new String[] {"otro", "ESPECIALIDADES", "medico;fecha"}) {
+            ApiException e = assertThrows(ApiException.class,
+                    () -> servicio.calcular(null, null, invalido), invalido);
+            assertEquals("VALIDACION", e.getCode());
+            assertEquals("agruparPor debe ser ESPECIALIDAD, MEDICO, CONSULTORIO o FECHA", e.getMessage());
+        }
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void unAgruparPorVacioOEnBlancoEquivaleAAusenteYNoAgrupa() {
+        when(repository.contarPorEstado(
+                LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-31"), LocalDate.parse("2026-10-15")))
+                .thenReturn(Map.of());
+
+        for (String vacio : new String[] {"", "   "}) {
+            EstadisticaConsultaResponse r = servicioA("2026-10-15T12:00:00Z").calcular(null, null, vacio);
+            assertNull(r.agruparPor());
+            assertNull(r.items());
+        }
+    }
+
+    @Test
+    void laValidacionDeAgruparPorVaAntesQueLaDeLasFechasDeLaBase() {
+        EstadisticaConsultaService servicio = servicioA("2026-10-15T12:00:00Z");
+
+        assertThrows(ApiException.class, () -> servicio.calcular("2026-03-01", "2026-03-31", "otro"));
+        verifyNoInteractions(repository);
+    }
+
+    @Test
     void elDiaDeHoySeCalculaEnMontevideoYNoEnUtc() {
         // 2026-11-01T01:30Z sigue siendo 31 de octubre en Montevideo: ese dia aun no termino.
         when(repository.contarPorEstado(

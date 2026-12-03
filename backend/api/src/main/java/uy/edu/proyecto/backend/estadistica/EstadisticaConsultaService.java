@@ -41,6 +41,7 @@ public class EstadisticaConsultaService {
     @Transactional(readOnly = true)
     public EstadisticaConsultaResponse calcular(
             String desdeSolicitado, String hastaSolicitado, String agruparPor) {
+        AgrupacionConsulta agrupacion = AgrupacionConsulta.interpretar(agruparPor);
         PeriodoEstadistico periodo = PeriodoEstadistico.resolver(
                 desdeSolicitado, hastaSolicitado, clock);
         Map<String, Long> contados = repository.contarPorEstado(
