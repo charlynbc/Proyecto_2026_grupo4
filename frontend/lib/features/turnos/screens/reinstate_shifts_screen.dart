@@ -7,6 +7,7 @@ import '../../../core/utils/uruguay_time.dart';
 import '../../../core/widgets/centered_content.dart';
 import '../../../core/widgets/ui_date_field.dart';
 import '../../especialidades/providers/specialties_provider.dart';
+import '../models/doctor.dart';
 import '../models/shift.dart';
 import '../models/shift_date_range.dart';
 import '../models/shift_filters.dart';
@@ -15,6 +16,7 @@ import '../models/shift_state.dart';
 import '../providers/doctors_provider.dart';
 import '../providers/reinstatement_repository_provider.dart';
 import '../providers/shift_repository_provider.dart';
+import '../reinstate_options.dart';
 import '../repositories/shift_reinstatement_repository.dart';
 
 const String _cancelledAppointmentsWarning =
@@ -49,8 +51,11 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
   final _fromController = TextEditingController();
   final _toController = TextEditingController();
 
-  int? _doctorId;
-  int? _specialtyId;
+  /// Lo elegido en «Médico» y «Especialidad», y cuál se eligió primero.
+  ReinstateSelection _selection = const ReinstateSelection();
+
+  int? get _doctorId => _selection.doctorId;
+  int? get _specialtyId => _selection.specialtyId;
   DateTime? _fromDate;
   DateTime? _toDate;
   List<Shift> _shifts = const [];
@@ -64,6 +69,16 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
     _fromController.dispose();
     _toController.dispose();
     super.dispose();
+  }
+
+  void _applyChoice(({ReinstateSelection selection, String? notice}) choice) {
+    setState(() => _selection = choice.selection);
+    final notice = choice.notice;
+    if (notice != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(notice)));
+    }
   }
 
   Future<void> _search() async {
@@ -116,9 +131,7 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
             size: 100,
           ),
         );
-        shifts.addAll(
-          page.items.where((shift) => !shift.date.isBefore(today)),
-        );
+        shifts.addAll(page.items.where((shift) => !shift.date.isBefore(today)));
         if (!page.hasNext || page.items.isEmpty) break;
         pageNumber++;
       }
@@ -239,9 +252,8 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
         } catch (error) {
           if (dialogContext.mounted) Navigator.of(dialogContext).pop();
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(apiMessageOf(error))),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(apiMessageOf(error))));
         } finally {
           if (mounted) setState(() => _sending = false);
         }
@@ -250,8 +262,17 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final doctors = ref.watch(doctorsProvider).value ?? const [];
+    final doctors = ref.watch(doctorsProvider).value ?? const <Doctor>[];
     final specialties = ref.watch(specialtiesProvider).value ?? const [];
+    final doctorOptions = reinstateDoctorOptions(doctors, _selection);
+    final specialtyOptions = reinstateSpecialtyOptions(
+      specialties,
+      doctors,
+      _selection,
+    );
+    // Los desplegables toman `initialValue` solo al crearse: la clave cambia
+    // con lo elegido para que lo que se ve siga a las variables.
+    final fieldsKey = '${_selection.doctorId}-${_selection.specialtyId}';
     return Scaffold(
       appBar: AppBar(title: const Text('Rehabilitar fechas')),
       body: CenteredContent(
@@ -259,36 +280,48 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DropdownButtonFormField<int?>(
-              key: const Key('reinstate-doctor'),
-              initialValue: null,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Médico'),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('Elegí')),
-                for (final doctor in doctors)
-                  DropdownMenuItem(
-                    value: doctor.id,
-                    child: Text(doctor.fullName),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _doctorId = value),
+            KeyedSubtree(
+              key: ValueKey('reinstate-doctor-$fieldsKey'),
+              child: DropdownButtonFormField<int?>(
+                key: const Key('reinstate-doctor'),
+                initialValue: doctorOptions.any((d) => d.id == _doctorId)
+                    ? _doctorId
+                    : null,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Médico'),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('Elegí')),
+                  for (final doctor in doctorOptions)
+                    DropdownMenuItem(
+                      value: doctor.id,
+                      child: Text(doctor.fullName),
+                    ),
+                ],
+                onChanged: (value) =>
+                    _applyChoice(chooseDoctor(doctors, _selection, value)),
+              ),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<int?>(
-              key: const Key('reinstate-specialty'),
-              initialValue: null,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Especialidad'),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('Elegí')),
-                for (final specialty in specialties)
-                  DropdownMenuItem(
-                    value: specialty.id,
-                    child: Text(specialty.name),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _specialtyId = value),
+            KeyedSubtree(
+              key: ValueKey('reinstate-specialty-$fieldsKey'),
+              child: DropdownButtonFormField<int?>(
+                key: const Key('reinstate-specialty'),
+                initialValue: specialtyOptions.any((s) => s.id == _specialtyId)
+                    ? _specialtyId
+                    : null,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Especialidad'),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('Elegí')),
+                  for (final specialty in specialtyOptions)
+                    DropdownMenuItem(
+                      value: specialty.id,
+                      child: Text(specialty.name),
+                    ),
+                ],
+                onChanged: (value) =>
+                    _applyChoice(chooseSpecialty(doctors, _selection, value)),
+              ),
             ),
             const SizedBox(height: 12),
             UiDateField(
