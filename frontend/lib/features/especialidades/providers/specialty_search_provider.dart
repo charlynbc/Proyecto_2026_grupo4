@@ -1,15 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/refetch_when_visible_again.dart';
 import '../models/specialty.dart';
 import '../models/specialty_filters.dart';
 import 'specialty_filters_controller.dart';
 import 'specialty_search_repository_provider.dart';
 
 /// Consulta ascendente: nombre, pase, criterio y recargas explícitas.
-/// El sentido no se observa ni se envía al repositorio.
+/// El sentido no se observa ni se envía al repositorio: la pantalla lo aplica
+/// con `sortSpecialties`. Al volver a verse la pantalla (otra sección o el
+/// segundo plano) se pide de nuevo con los mismos filtros. La pantalla tiene
+/// que observar este provider directamente: a través de otro provider,
+/// `refetchWhenVisibleAgain` entra en un bucle.
 final specialtySearchProvider = FutureProvider.autoDispose<List<Specialty>>((
   ref,
 ) async {
+  refetchWhenVisibleAgain(ref, ref.invalidateSelf);
   final controller = ref.watch(specialtyFiltersControllerProvider.notifier);
   final query = ref.watch(
     specialtyFiltersControllerProvider.select(
@@ -30,16 +36,3 @@ final specialtySearchProvider = FutureProvider.autoDispose<List<Specialty>>((
     ),
   );
 }, retry: (_, _) => null);
-
-/// Aplica el sentido local sin consultar ni modificar la respuesta ascendente.
-final specialtySearchResultsProvider =
-    Provider.autoDispose<AsyncValue<List<Specialty>>>((ref) {
-      final ascending = ref.watch(
-        specialtyFiltersControllerProvider.select(
-          (filters) => filters.ascending,
-        ),
-      );
-      return ref
-          .watch(specialtySearchProvider)
-          .whenData((items) => ascending ? items : items.reversed.toList());
-    });
