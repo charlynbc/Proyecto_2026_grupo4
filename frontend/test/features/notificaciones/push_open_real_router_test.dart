@@ -156,7 +156,7 @@ void main() {
     service.messages.add(
       const ForegroundPushMessage(
         title: 'Historia clínica actualizada',
-        body: 'Tu historia clínica fue actualizada.',
+        body: 'Se agregó a tu historia clínica la consulta de Cardiología del 14/10/2026 con Marta Rodríguez.',
         tap: _historiaConAtencion,
       ),
     );

@@ -112,6 +112,9 @@ class NotificacionesEnvioIT extends BaseIntegracionIT {
                         + "\"tratamiento\":\"Control de dieta\"}");
 
         assertEquals(200, r.estado(), r.cuerpo());
+        // El mismo texto que ve el socio en el aviso, el correo y el push.
+        String cuerpoHistoria = "Se agregó a tu historia clínica la consulta de Medicina General"
+                + " del " + fechaUruguaya(hoy()) + " con Mario Medina.";
         long notificacion = unicaNotificacion("HISTORIA_ACTUALIZADA");
         long atencion = jdbc.queryForObject(
                 "SELECT id_atencion FROM atencion WHERE id_consulta = ?", Long.class, consulta);
@@ -120,7 +123,7 @@ class NotificacionesEnvioIT extends BaseIntegracionIT {
                         + "pasaria por casualidad");
         assertNotEquals(atencion, consulta,
                 "El id de la atencion y el de la consulta no pueden coincidir");
-        assertEquals("Tu historia clínica fue actualizada.", jdbc.queryForObject(
+        assertEquals(cuerpoHistoria, jdbc.queryForObject(
                 "SELECT contenido FROM notificacion WHERE id_notificacion = ?",
                 String.class, notificacion));
         List<Map<String, Object>> filas = envios(notificacion);
@@ -132,11 +135,11 @@ class NotificacionesEnvioIT extends BaseIntegracionIT {
         verify(correoSender).enviar(new CorreoMensaje(
                 correoDe(ciSocio1),
                 "Historia clínica actualizada",
-                "Tu historia clínica fue actualizada."));
+                cuerpoHistoria));
         verify(pushSender).enviar(
                 eq("token-a"),
                 eq("Historia clínica actualizada"),
-                eq("Tu historia clínica fue actualizada."),
+                eq(cuerpoHistoria),
                 eq(Map.of(
                         "tipo", "HISTORIA_ACTUALIZADA",
                         "notificacionId", String.valueOf(notificacion),
