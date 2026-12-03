@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/ui_date.dart';
 import '../../../core/widgets/pagination_bar.dart';
+import '../models/cancel_offer.dart';
 import '../models/schedule_entry.dart';
 import '../models/schedule_page.dart';
 import '../models/schedule_status_label.dart';
 import '../providers/schedule_filters_controller.dart';
+import '../providers/schedules_clock_provider.dart';
 import 'cancel_schedule_dialog.dart';
 
 /// Ancho disponible desde el que las consultas se muestran como tabla; con
@@ -21,6 +23,17 @@ const String _noArrival = 'Sin aviso';
 String _time(ScheduleEntry entry) => '${entry.startTime} - ${entry.endTime}';
 
 String _arrival(ScheduleEntry entry) => entry.arrivalTime ?? _noArrival;
+
+/// El botón «Cancelar» de una consulta. Solo se dibuja si [canOfferCancel] lo
+/// permite: cuando no, no queda nada en su lugar.
+Widget _cancelButton(BuildContext context, WidgetRef ref, ScheduleEntry entry) {
+  return TextButton(
+    key: Key('cancel-schedule-${entry.appointmentId}'),
+    onPressed: () =>
+        showCancelScheduleDialog(context: context, ref: ref, entry: entry),
+    child: const Text('Cancelar'),
+  );
+}
 
 /// La página de la agenda: el total, la tabla o las tarjetas, el aviso de
 /// "sin resultados" y el paginador.
@@ -45,6 +58,8 @@ class ScheduleResults extends ConsumerWidget {
         ],
       );
     }
+    // El instante con el que se decide qué ofrecer: el reloj de Agendas.
+    final now = ref.watch(schedulesClockProvider)();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -58,11 +73,12 @@ class ScheduleResults extends ConsumerWidget {
         LayoutBuilder(
           builder: (context, constraints) =>
               constraints.maxWidth >= kSchedulesTableMinWidth
-              ? _ScheduleTable(page.items, ref)
+              ? _ScheduleTable(page.items, ref, now)
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final entry in page.items) _ScheduleCard(entry, ref),
+                    for (final entry in page.items)
+                      _ScheduleCard(entry, ref, now),
                   ],
                 ),
         ),
@@ -74,10 +90,11 @@ class ScheduleResults extends ConsumerWidget {
 }
 
 class _ScheduleTable extends StatefulWidget {
-  const _ScheduleTable(this.items, this.ref);
+  const _ScheduleTable(this.items, this.ref, this.now);
 
   final List<ScheduleEntry> items;
   final WidgetRef ref;
+  final DateTime now;
 
   @override
   State<_ScheduleTable> createState() => _ScheduleTableState();
@@ -156,23 +173,13 @@ class _ScheduleTableState extends State<_ScheduleTable> {
                     DataCell(Text(_time(entry))),
                     DataCell(Text(entry.clinic.name)),
                     DataCell(
-                      entry.status == 'AGENDADA'
+                      canOfferCancel(entry, widget.now)
                           ? Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(scheduleStatusLabel(entry.status)),
                                 const SizedBox(width: 8),
-                                TextButton(
-                                  key: Key(
-                                    'cancel-schedule-${entry.appointmentId}',
-                                  ),
-                                  onPressed: () => showCancelScheduleDialog(
-                                    context: context,
-                                    ref: widget.ref,
-                                    entry: entry,
-                                  ),
-                                  child: const Text('Cancelar'),
-                                ),
+                                _cancelButton(context, widget.ref, entry),
                               ],
                             )
                           : Text(scheduleStatusLabel(entry.status)),
@@ -189,10 +196,11 @@ class _ScheduleTableState extends State<_ScheduleTable> {
 }
 
 class _ScheduleCard extends StatelessWidget {
-  const _ScheduleCard(this.entry, this.ref);
+  const _ScheduleCard(this.entry, this.ref, this.now);
 
   final ScheduleEntry entry;
   final WidgetRef ref;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
@@ -230,16 +238,7 @@ class _ScheduleCard extends StatelessWidget {
                 Text(_arrival(entry)),
               ],
             ),
-            if (entry.status == 'AGENDADA')
-              TextButton(
-                key: Key('cancel-schedule-${entry.appointmentId}'),
-                onPressed: () => showCancelScheduleDialog(
-                  context: context,
-                  ref: ref,
-                  entry: entry,
-                ),
-                child: const Text('Cancelar'),
-              ),
+            if (canOfferCancel(entry, now)) _cancelButton(context, ref, entry),
           ],
         ),
       ),
