@@ -18,7 +18,8 @@ class ReferralStatisticsTab extends ConsumerStatefulWidget {
       _ReferralStatisticsTabState();
 }
 
-class _ReferralStatisticsTabState extends ConsumerState<ReferralStatisticsTab> {
+class _ReferralStatisticsTabState extends ConsumerState<ReferralStatisticsTab>
+    with AutomaticKeepAliveClientMixin<ReferralStatisticsTab> {
   final fromController = TextEditingController();
   final toController = TextEditingController();
   DateTime? from, to, requestedFrom, requestedTo;
@@ -87,8 +88,14 @@ class _ReferralStatisticsTabState extends ConsumerState<ReferralStatisticsTab> {
     fetch(from, to);
   }
 
+  /// Se conserva el State al cambiar de pestaña: no se pierden el período ni
+  /// los filtros, y no se vuelve a pedir al servidor.
+  @override
+  bool get wantKeepAlive => true;
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final specialties = ref.watch(specialtiesProvider);
     return CenteredContent(
       maxWidth: 720,

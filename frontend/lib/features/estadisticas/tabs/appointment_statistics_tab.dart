@@ -35,7 +35,8 @@ class AppointmentStatisticsTab extends ConsumerStatefulWidget {
 }
 
 class _AppointmentStatisticsTabState
-    extends ConsumerState<AppointmentStatisticsTab> {
+    extends ConsumerState<AppointmentStatisticsTab>
+    with AutomaticKeepAliveClientMixin<AppointmentStatisticsTab> {
   final _fromController = TextEditingController();
   final _toController = TextEditingController();
 
@@ -122,8 +123,14 @@ class _AppointmentStatisticsTabState
     _fetch(from, to);
   }
 
+  /// Se conserva el State al cambiar de pestaña: no se pierden el período ni
+  /// los filtros, y no se vuelve a pedir al servidor.
+  @override
+  bool get wantKeepAlive => true;
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final result = _result;
     return CenteredContent(
       maxWidth: 900,
