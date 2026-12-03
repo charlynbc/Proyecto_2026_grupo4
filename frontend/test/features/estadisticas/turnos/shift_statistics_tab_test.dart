@@ -126,6 +126,7 @@ Future<void> _pump(
   WidgetTester tester,
   _Repository repository, {
   Size size = const Size(900, 2000),
+  double textScale = 1,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -137,7 +138,14 @@ Future<void> _pump(
           (ref) async => repository,
         ),
       ],
-      child: const MaterialApp(home: Scaffold(body: ShiftStatisticsTab())),
+      child: MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: const Scaffold(body: ShiftStatisticsTab()),
+      ),
     ),
   );
 }
@@ -186,6 +194,15 @@ int _lineCount(RenderParagraph paragraph, int start, int end) => {
 }.length;
 
 const _narrow = Size(320, 2400);
+
+/// La nota que explica qué mide cada fila, tal cual.
+const _noteText =
+    'Cada fila es un turno semanal: muestra cuántos de sus números se '
+    'ocuparon sobre los que se ofrecieron en las fechas del período (cuenta '
+    'la fecha del turno, no la del agendamiento) y la barra es ese '
+    'porcentaje. Las consultas canceladas dejan el número libre.';
+
+Finder get _note => find.byKey(const Key('stats-shift-note'));
 
 void main() {
   setUpAll(loadRoboto);
@@ -353,6 +370,115 @@ void main() {
 
     expect(find.byKey(const Key('stats-period-label')), findsNothing);
     expect(find.byKey(const Key('stats-error')), findsOneWidget);
+  });
+
+  group('nota que explica qué mide cada fila', () {
+    testWidgets('con resultados en pantalla ancha aparece arriba de la tabla', (
+      tester,
+    ) async {
+      await _pump(tester, _Repository());
+      await tester.pumpAndSettle();
+
+      expect(_note, findsOneWidget);
+      expect(find.byKey(const Key('stats-shift-table')), findsOneWidget);
+      expect(
+        tester.getBottomLeft(_note).dy,
+        lessThanOrEqualTo(
+          tester.getTopLeft(find.byKey(const Key('stats-shift-table'))).dy,
+        ),
+      );
+    });
+
+    testWidgets('con resultados en pantalla angosta aparece arriba de las '
+        'tarjetas', (tester) async {
+      await _pump(tester, _Repository(), size: _narrow);
+      await tester.pumpAndSettle();
+
+      expect(_note, findsOneWidget);
+      expect(_card(0), findsOneWidget);
+      expect(
+        tester.getBottomLeft(_note).dy,
+        lessThanOrEqualTo(tester.getTopLeft(_card(0)).dy),
+      );
+    });
+
+    testWidgets('está debajo del período de los datos', (tester) async {
+      await _pump(tester, _Repository());
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.getBottomLeft(find.byKey(const Key('stats-period-label'))).dy,
+        lessThanOrEqualTo(tester.getTopLeft(_note).dy),
+      );
+    });
+
+    testWidgets('el texto es exactamente el acordado', (tester) async {
+      await _pump(tester, _Repository());
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Text>(_note).data, _noteText);
+    });
+
+    testWidgets('va en tamaño chico y color apagado, como la nota de la '
+        'demanda', (tester) async {
+      await _pump(tester, _Repository());
+      await tester.pumpAndSettle();
+
+      final context = tester.element(_note);
+      final theme = Theme.of(context);
+      final style = tester.widget<Text>(_note).style!;
+      expect(style.fontSize, theme.textTheme.bodySmall!.fontSize);
+      expect(style.color, theme.colorScheme.onSurfaceVariant);
+    });
+
+    testWidgets('mientras carga no aparece', (tester) async {
+      final completer = Completer<ShiftUtilization>();
+      await _pump(tester, _Repository((_) => completer.future));
+      await tester.pump();
+
+      expect(find.byKey(const Key('stats-loading')), findsOneWidget);
+      expect(_note, findsNothing);
+
+      completer.complete(_result());
+      await tester.pumpAndSettle();
+      expect(_note, findsOneWidget);
+    });
+
+    testWidgets('con error no aparece', (tester) async {
+      await _pump(tester, _Repository((_) async => throw const ApiException()));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('stats-error')), findsOneWidget);
+      expect(_note, findsNothing);
+    });
+
+    testWidgets('con el estado vacío no aparece', (tester) async {
+      await _pump(tester, _Repository((_) async => _result(items: const [])));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No hay turnos en el período.'), findsOneWidget);
+      expect(_note, findsNothing);
+    });
+
+    testWidgets('a 320 px con Roboto y tipografía grande no desborda', (
+      tester,
+    ) async {
+      await _pump(tester, _Repository(), size: _narrow, textScale: 2);
+      await tester.pumpAndSettle();
+
+      expect(_note, findsOneWidget);
+      expect(tester.getSize(_note).width, lessThanOrEqualTo(320));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a 320 px con tipografía grande la tabla de tarjetas sigue '
+        'sin desbordes', (tester) async {
+      await _pump(tester, _Repository(), size: _narrow, textScale: 2);
+      await tester.pumpAndSettle();
+
+      expect(_card(3), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('pantalla ancha (tabla)', () {

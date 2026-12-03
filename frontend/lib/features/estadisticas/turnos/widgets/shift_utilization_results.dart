@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../turnos/models/weekday_names.dart';
 import '../models/shift_utilization.dart';
+import 'shift_utilization_note.dart';
 
 /// Ancho disponible desde el que los turnos se muestran como tabla; con menos,
 /// cada turno es una tarjeta. Las columnas de la tabla se reparten el ancho y
@@ -26,7 +27,7 @@ class ShiftUtilizationResults extends StatelessWidget {
   Widget build(BuildContext context) {
     // Se decide con el ancho que hay de verdad en este lugar, no con el de la
     // ventana.
-    return LayoutBuilder(
+    final rows = LayoutBuilder(
       builder: (context, constraints) =>
           constraints.maxWidth >= kShiftStatsTableMinWidth
           ? _Table(items)
@@ -36,6 +37,15 @@ class ShiftUtilizationResults extends StatelessWidget {
                 for (var i = 0; i < items.length; i++) _Card(items[i], i),
               ],
             ),
+    );
+    // La explicación va arriba de las filas, así que solo aparece cuando hay.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const ShiftUtilizationNote(),
+        const SizedBox(height: 12),
+        rows,
+      ],
     );
   }
 }
