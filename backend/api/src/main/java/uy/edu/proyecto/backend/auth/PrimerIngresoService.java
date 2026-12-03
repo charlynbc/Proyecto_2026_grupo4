@@ -90,11 +90,12 @@ public class PrimerIngresoService {
     }
 
     @Transactional(readOnly = true)
-    public void validarEnlace(ValidarEnlaceRequest request) {
-        if (request == null || estaVacio(request.token())
-                || !repository.existeEnlaceVigente(TokenHash.sha256(request.token()))) {
+    public DatosContactoEnlaceResponse validarEnlace(ValidarEnlaceRequest request) {
+        if (request == null || estaVacio(request.token())) {
             throw enlaceInvalido();
         }
+        return repository.buscarContactoDeEnlaceVigente(TokenHash.sha256(request.token()))
+                .orElseThrow(this::enlaceInvalido);
     }
 
     @Transactional

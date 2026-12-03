@@ -2,6 +2,7 @@ package uy.edu.proyecto.backend.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -262,5 +263,50 @@ class PrimerIngresoServiceTest {
         assertEquals("VALIDACION", error.getCode());
         verify(repository, never()).activarConEnlace(any(), any(), any(), any(), any());
         verifyNoInteractions(passwordEncoder);
+    }
+
+    @Test
+    void validarEnlaceDevuelveLosTresDatosDeContactoGuardados() {
+        when(repository.buscarContactoDeEnlaceVigente(TokenHash.sha256("token-valido")))
+                .thenReturn(Optional.of(new DatosContactoEnlaceResponse(
+                        "099111222", "098333444", "Av. Italia 1234")));
+
+        DatosContactoEnlaceResponse datos =
+                service.validarEnlace(new ValidarEnlaceRequest("token-valido"));
+
+        assertEquals("099111222", datos.telefono1());
+        assertEquals("098333444", datos.telefono2());
+        assertEquals("Av. Italia 1234", datos.direccion());
+    }
+
+    @Test
+    void validarEnlaceDevuelveNullEnTelefono2YDireccionCuandoNoHay() {
+        when(repository.buscarContactoDeEnlaceVigente(TokenHash.sha256("token-valido")))
+                .thenReturn(Optional.of(new DatosContactoEnlaceResponse(
+                        "099111222", null, null)));
+
+        DatosContactoEnlaceResponse datos =
+                service.validarEnlace(new ValidarEnlaceRequest("token-valido"));
+
+        assertEquals("099111222", datos.telefono1());
+        assertNull(datos.telefono2());
+        assertNull(datos.direccion());
+    }
+
+    @Test
+    void validarEnlaceSinFilaLanzaElMismoEnlaceInvalido() {
+        when(repository.buscarContactoDeEnlaceVigente(TokenHash.sha256("vencido")))
+                .thenReturn(Optional.empty());
+
+        ApiException error = assertThrows(
+                ApiException.class,
+                () -> service.validarEnlace(new ValidarEnlaceRequest("vencido"))
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        assertEquals("ENLACE_INVALIDO", error.getCode());
+        assertEquals(
+                "El enlace ya no es válido. Pedí uno nuevo desde la pantalla de ingreso.",
+                error.getMessage());
     }
 }
