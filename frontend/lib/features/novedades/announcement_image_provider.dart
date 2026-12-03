@@ -3,8 +3,21 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
-/// La clave de la caché de imágenes de una imagen de novedad: su id y el ancho
-/// de decodificación, nunca la URL.
+/// Qué archivo de una imagen se baja: el original o su miniatura. Es parte de
+/// la clave de la caché: la miniatura y el original de la misma imagen son
+/// archivos distintos y no pueden compartir entrada.
+enum AnnouncementImageVariant { original, thumbnail }
+
+/// El origen de la descarga de [url]: sus bytes si es una URL `data:` (no
+/// depende de la red ni de que `dart:io` sepa abrirla) y la red en los demás
+/// casos.
+ImageProvider<Object> announcementImageSource(String url) {
+  final data = Uri.tryParse(url)?.data;
+  return data == null ? NetworkImage(url) : MemoryImage(data.contentAsBytes());
+}
+
+/// La clave de la caché de imágenes de una imagen de novedad: su id, el ancho
+/// de decodificación y la variante, nunca la URL.
 ///
 /// Las URL del contrato son enlaces temporales firmados: la misma imagen llega
 /// con otra URL al reabrir el detalle o al refrescar los enlaces, y con la URL
@@ -16,12 +29,14 @@ class AnnouncementImageKey {
   const AnnouncementImageKey({
     required this.imageId,
     required this.cacheWidth,
+    required this.variant,
     required this.source,
     required this.sourceKey,
   });
 
   final int imageId;
   final int? cacheWidth;
+  final AnnouncementImageVariant variant;
 
   /// De dónde se baja, y la clave de ese origen. No cuentan para la igualdad.
   final ImageProvider<Object> source;
@@ -31,10 +46,11 @@ class AnnouncementImageKey {
   bool operator ==(Object other) =>
       other is AnnouncementImageKey &&
       other.imageId == imageId &&
-      other.cacheWidth == cacheWidth;
+      other.cacheWidth == cacheWidth &&
+      other.variant == variant;
 
   @override
-  int get hashCode => Object.hash(imageId, cacheWidth);
+  int get hashCode => Object.hash(imageId, cacheWidth, variant);
 }
 
 /// Una imagen de una novedad: baja por [url] (con `NetworkImage`), pero se
@@ -52,14 +68,16 @@ class AnnouncementImageProvider extends ImageProvider<AnnouncementImageKey> {
     required this.imageId,
     required this.url,
     required this.cacheWidth,
-    this.sourceBuilder = _network,
+    this.variant = AnnouncementImageVariant.original,
+    this.sourceBuilder = announcementImageSource,
   });
-
-  static ImageProvider<Object> _network(String url) => NetworkImage(url);
 
   final int imageId;
   final String url;
   final int? cacheWidth;
+
+  /// Si [url] es la miniatura o el original: las dos se cachean por separado.
+  final AnnouncementImageVariant variant;
 
   /// Arma el origen de la descarga. Las pruebas lo cambian para no usar la
   /// red.
@@ -74,6 +92,7 @@ class AnnouncementImageProvider extends ImageProvider<AnnouncementImageKey> {
           (sourceKey) => AnnouncementImageKey(
             imageId: imageId,
             cacheWidth: cacheWidth,
+            variant: variant,
             source: source,
             sourceKey: sourceKey,
           ),
@@ -119,12 +138,14 @@ class AnnouncementImageProvider extends ImageProvider<AnnouncementImageKey> {
   bool operator ==(Object other) =>
       other is AnnouncementImageProvider &&
       other.imageId == imageId &&
-      other.cacheWidth == cacheWidth;
+      other.cacheWidth == cacheWidth &&
+      other.variant == variant;
 
   @override
-  int get hashCode => Object.hash(imageId, cacheWidth);
+  int get hashCode => Object.hash(imageId, cacheWidth, variant);
 
   @override
   String toString() =>
-      'AnnouncementImageProvider(imageId: $imageId, cacheWidth: $cacheWidth)';
+      'AnnouncementImageProvider(imageId: $imageId, cacheWidth: $cacheWidth, '
+      'variant: ${variant.name})';
 }

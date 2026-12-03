@@ -120,7 +120,7 @@ void main() {
       ),
     );
 
-    expect(await _listedIds(repo), [1]);
+    expect(await _listedIds(repo), [4, 5, 1]);
     await expectLater(repo.detail(2), _notFound);
   });
 }

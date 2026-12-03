@@ -7,11 +7,12 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/router/app_sections.dart';
 import '../../auth/models/user_role.dart';
 import '../../auth/widgets/logout_button.dart';
+import '../announcement_cover_layers.dart';
 import '../announcement_images.dart';
 import '../models/announcement.dart';
 import '../models/announcement_page.dart';
 import '../providers/announcements_provider.dart';
-import '../widgets/announcement_network_image.dart';
+import '../widgets/progressive_announcement_image.dart';
 
 class AnnouncementsScreen extends ConsumerStatefulWidget {
   const AnnouncementsScreen({super.key, required this.role});
@@ -292,14 +293,15 @@ class _AnnouncementRow extends StatelessWidget {
                 child: SizedBox(
                   width: narrow ? 72 : 144,
                   height: narrow ? 88 : 112,
+                  // La fila es chica: alcanza la miniatura (o el original si no
+                  // hay), siempre en una sola capa.
                   child: announcement.coverUrl == null
                       ? placeholder()
-                      : AnnouncementNetworkImage(
+                      : ProgressiveAnnouncementImage(
                           imageId: announcement.coverImageId,
-                          url: announcement.coverUrl!,
+                          layers: coverLayersFor(announcement, wide: false),
                           cacheWidth: kAnnouncementImageCacheWidth,
                           fit: BoxFit.contain,
-                          excludeFromSemantics: true,
                           placeholder: (_) => placeholder(),
                           error: (_) => placeholder(),
                         ),

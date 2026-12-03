@@ -2,9 +2,10 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../novedades/announcement_cover_layers.dart';
 import '../../novedades/announcement_images.dart';
 import '../../novedades/models/announcement.dart';
-import '../../novedades/widgets/announcement_network_image.dart';
+import '../../novedades/widgets/progressive_announcement_image.dart';
 
 /// El orden en que se precargan las portadas: la visible, la siguiente, la
 /// anterior y las restantes de menor a mayor posición. El carrusel da la
@@ -19,6 +20,14 @@ List<int> carouselPrefetchOrder({required int visible, required int count}) {
       if (!first.contains(index)) index,
   ];
 }
+
+/// El ancho, en dp, desde el cual el carrusel es "ancho": con menos se muestra
+/// solo la miniatura de cada portada y con más, la miniatura y, encima, el
+/// original apenas llega. También cambia el alto del carrusel.
+const double kCarouselOriginalMinWidth = 720;
+
+/// Si un carrusel de [width] dp de ancho es "ancho".
+bool isWideCarousel(double width) => width >= kCarouselOriginalMinWidth;
 
 /// Cuántas vueltas completas de páginas hay hacia cada lado de la inicial. El
 /// carrusel es un `PageView` con muchas páginas que repiten las novedades con
@@ -55,6 +64,14 @@ class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
   /// La posición de la novedad visible (0 a cantidad - 1).
   int _index = 0;
 
+  /// Si el carrusel es ancho (ver [isWideCarousel]), según el último ancho
+  /// medido. De él dependen qué capas se dibujan y qué se precarga.
+  bool? _wide;
+
+  /// Lo que se dibuja de cada portada con el ancho actual.
+  List<CoverLayer> _layersOf(Announcement announcement) =>
+      coverLayersFor(announcement, wide: _wide ?? false);
+
   static int _startPage(int count) => count > 1 ? count * _kLaps : 0;
 
   static int _pageCount(int count) => count > 1 ? count * _kLaps * 2 : count;
@@ -68,7 +85,7 @@ class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
   @override
   void didUpdateWidget(AnnouncementsCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!listEquals(_coverUrls(oldWidget), _coverUrls(widget))) {
+    if (!listEquals(_coverKeys(oldWidget), _coverKeys(widget))) {
       _prefetchAllAfterFrame();
     }
     if (oldWidget.announcements.length != widget.announcements.length) {
@@ -82,8 +99,13 @@ class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
     }
   }
 
-  List<String?> _coverUrls(AnnouncementsCarousel carousel) => [
-    for (final announcement in carousel.announcements) announcement.coverUrl,
+  /// Qué se muestra de cada portada: la URL y la variante de cada capa.
+  List<String> _coverKeys(AnnouncementsCarousel carousel) => [
+    for (final announcement in carousel.announcements)
+      [
+        for (final layer in _layersOf(announcement))
+          '${layer.variant.name} ${layer.url}',
+      ].join(' | '),
   ];
 
   /// La cadena de precarga que está vigente. Una lista nueva empieza otra y
@@ -101,33 +123,38 @@ class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
     });
   }
 
-  /// Primero espera a que la portada visible termine de cargar o falle; recién
-  /// después sigue con la siguiente, la anterior y las restantes, de a una y
-  /// esperando a que termine la anterior. Un error de descarga no corta la
-  /// cadena. Cambiar de página mientras corre no la reinicia: el orden queda
-  /// el de la portada que estaba visible al llegar la lista.
+  /// Precarga exactamente lo que se dibuja, de a una y esperando a que termine
+  /// la anterior. Primero la capa de abajo de cada portada (la miniatura, o el
+  /// original si no tiene miniatura): la de la portada visible, la siguiente,
+  /// la anterior y las demás. Recién después, en el ancho amplio, los
+  /// originales que van encima, en el mismo orden. Así el original nunca
+  /// atrasa la miniatura de la portada visible. Un error de descarga no corta
+  /// la cadena. Cambiar de página mientras corre no la reinicia.
   Future<void> _prefetchInOrder(int chain) async {
     final items = widget.announcements;
     final order = carouselPrefetchOrder(visible: _index, count: items.length);
-    for (final index in order) {
-      // Si se desmontó o llegó otra lista, no se pide nada más.
-      if (!mounted || chain != _chain) return;
-      final announcement = items[index];
-      final url = announcement.coverUrl;
-      if (url == null) continue;
-      // Se lee fuera del try: con el contexto desmontado tiene que fallar a la
-      // vista, no tragarse el error. Eso lo evita el chequeo de `mounted`.
-      final precache = widget.precache;
-      final buildContext = context;
-      final provider = announcementImageProvider(
-        imageId: announcement.coverImageId,
-        url: url,
-        cacheWidth: kAnnouncementImageCacheWidth,
-      );
-      try {
-        await precache(buildContext, provider);
-      } catch (_) {
-        // La pantalla ya muestra su propio placeholder si la imagen falla.
+    for (final layer in [0, 1]) {
+      for (final index in order) {
+        // Si se desmontó o llegó otra lista, no se pide nada más.
+        if (!mounted || chain != _chain) return;
+        final layers = _layersOf(items[index]);
+        if (layers.length <= layer) continue;
+        final announcement = items[index];
+        // Se lee fuera del try: con el contexto desmontado tiene que fallar a
+        // la vista, no tragarse el error. Eso lo evita el chequeo de `mounted`.
+        final precache = widget.precache;
+        final buildContext = context;
+        final provider = announcementImageProvider(
+          imageId: announcement.coverImageId,
+          url: layers[layer].url,
+          cacheWidth: kAnnouncementImageCacheWidth,
+          variant: layers[layer].variant,
+        );
+        try {
+          await precache(buildContext, provider);
+        } catch (_) {
+          // La pantalla ya muestra su propio placeholder si la imagen falla.
+        }
       }
     }
   }
@@ -165,9 +192,13 @@ class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
     final colors = Theme.of(context).colorScheme;
     return LayoutBuilder(
       builder: (context, constraints) {
+        final wide = isWideCarousel(constraints.maxWidth);
+        // Al cruzar el umbral cambia qué se dibuja: se precarga de nuevo.
+        if (_wide != null && _wide != wide) _prefetchAllAfterFrame();
+        _wide = wide;
         final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
         final height =
-            (constraints.maxWidth >= 720 ? 280.0 : 320.0) +
+            (wide ? 280.0 : 320.0) +
             (textScale > 1 ? (textScale - 1) * 180 : 0);
         return Column(
           children: [
@@ -186,6 +217,7 @@ class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
                         final announcement = widget.announcements[page % count];
                         return _AnnouncementCard(
                           announcement: announcement,
+                          layers: _layersOf(announcement),
                           onOpen: () => widget.onOpen(announcement.id),
                         );
                       },
@@ -249,9 +281,14 @@ class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
 }
 
 class _AnnouncementCard extends StatelessWidget {
-  const _AnnouncementCard({required this.announcement, required this.onOpen});
+  const _AnnouncementCard({
+    required this.announcement,
+    required this.layers,
+    required this.onOpen,
+  });
 
   final Announcement announcement;
+  final List<CoverLayer> layers;
   final VoidCallback onOpen;
 
   @override
@@ -280,15 +317,14 @@ class _AnnouncementCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (announcement.coverUrl == null)
+              if (layers.isEmpty)
                 placeholder()
               else
-                AnnouncementNetworkImage(
+                ProgressiveAnnouncementImage(
                   imageId: announcement.coverImageId,
-                  url: announcement.coverUrl!,
+                  layers: layers,
                   cacheWidth: kAnnouncementImageCacheWidth,
                   fit: BoxFit.cover,
-                  excludeFromSemantics: true,
                   placeholder: (_) => placeholder(),
                   error: (_) => placeholder(),
                 ),

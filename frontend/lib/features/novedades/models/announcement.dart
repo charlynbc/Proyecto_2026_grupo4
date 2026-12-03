@@ -9,6 +9,7 @@ class Announcement {
     this.summary,
     this.coverUrl,
     this.coverImageId,
+    this.coverThumbnailUrl,
   });
 
   factory Announcement.fromJson(Map<String, dynamic> json) {
@@ -26,6 +27,7 @@ class Announcement {
       publishedAt: DateTime.parse(json['publicadoEn'] as String),
       coverUrl: url,
       coverImageId: cover?['id'] as int?,
+      coverThumbnailUrl: readThumbnailUrl(cover?['urlMiniatura']),
     );
   }
 
@@ -43,6 +45,7 @@ class Announcement {
       publishedAt: detail.publishedAt,
       coverUrl: cover?.url,
       coverImageId: cover?.id,
+      coverThumbnailUrl: cover?.thumbnailUrl,
     );
   }
 
@@ -51,6 +54,16 @@ class Announcement {
   final String? summary;
   final DateTime publishedAt;
   final String? coverUrl;
+
+  /// La miniatura de la portada (`imagenPortada.urlMiniatura`), o `null`.
+  final String? coverThumbnailUrl;
+
+  /// La URL de la portada donde alcanza la miniatura: ella si hay, y si no el
+  /// original. `null` sin portada. Nunca un valor en blanco.
+  String? get coverDisplayUrl =>
+      coverThumbnailUrl != null && coverThumbnailUrl!.trim().isNotEmpty
+      ? coverThumbnailUrl
+      : coverUrl;
 
   /// El id de la imagen de portada (`imagenPortada.id`): clave de la caché de
   /// imágenes, que no cambia aunque el enlace firmado sí.
