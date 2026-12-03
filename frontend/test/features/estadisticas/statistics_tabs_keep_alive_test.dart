@@ -87,8 +87,9 @@ class _Appointments with _Recorder implements AppointmentStatisticsRepository {
   Future<AppointmentStatistics> statistics({
     DateTime? from,
     DateTime? to,
+    AppointmentGrouping? grouping,
   }) async {
-    final p = await answer(from, to);
+    final p = await answer(from, to, grouping);
     return AppointmentStatistics(
       from: p.from,
       to: p.to,
@@ -345,6 +346,44 @@ void main() {
         expect(repo.periods.last, (from: _chosenFrom, to: _chosenTo));
       });
     }
+  });
+
+  testWidgets('Consultas por estado: la agrupación Médico sigue elegida al '
+      'volver', (tester) async {
+    final repos = await _pump(tester);
+    await _openTab(tester, 'stats-tab-appointments');
+    final chip = _in(
+      AppointmentStatisticsTab,
+      find.widgetWithText(ChoiceChip, 'Médico'),
+    );
+    expect(repos.appointments.extras.last, isNull);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(repos.appointments.calls, 2);
+    expect(repos.appointments.extras.last, AppointmentGrouping.doctor);
+
+    await _leaveAndComeBack(tester, _cases[2]);
+
+    expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            _in(
+              AppointmentStatisticsTab,
+              find.widgetWithText(ChoiceChip, 'Sin agrupar'),
+            ),
+          )
+          .selected,
+      isFalse,
+    );
+    // Volver no pide de nuevo.
+    expect(repos.appointments.calls, 2);
+
+    // Lo que se manda al servidor también es lo elegido.
+    await tester.tap(_key(AppointmentStatisticsTab, 'stats-consult'));
+    await tester.pumpAndSettle();
+    expect(repos.appointments.calls, 3);
+    expect(repos.appointments.extras.last, AppointmentGrouping.doctor);
   });
 
   testWidgets('Inasistencias: la agrupación Médico sigue elegida al volver', (

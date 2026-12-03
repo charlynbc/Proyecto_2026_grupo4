@@ -16,6 +16,7 @@ class ApiAppointmentStatisticsRepository
   Future<AppointmentStatistics> statistics({
     DateTime? from,
     DateTime? to,
+    AppointmentGrouping? grouping,
   }) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
@@ -23,6 +24,7 @@ class ApiAppointmentStatisticsRepository
         queryParameters: {
           if (from != null) 'desde': formatApiDate(from),
           if (to != null) 'hasta': formatApiDate(to),
+          if (grouping != null) 'agruparPor': grouping.apiValue,
         },
       );
       return AppointmentStatistics.fromJson(

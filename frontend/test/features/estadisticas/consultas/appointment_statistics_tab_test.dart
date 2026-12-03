@@ -23,7 +23,11 @@ class _Repository implements AppointmentStatisticsRepository {
   final calls = <_Call>[];
 
   @override
-  Future<AppointmentStatistics> statistics({DateTime? from, DateTime? to}) {
+  Future<AppointmentStatistics> statistics({
+    DateTime? from,
+    DateTime? to,
+    AppointmentGrouping? grouping,
+  }) {
     final call = (from: from, to: to);
     calls.add(call);
     return responder?.call(call) ?? Future.value(statisticsOf());
