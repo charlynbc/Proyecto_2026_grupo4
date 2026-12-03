@@ -34,6 +34,14 @@ class AppointmentStatisticsTab extends ConsumerStatefulWidget {
       _AppointmentStatisticsTabState();
 }
 
+const List<({String label, AppointmentGrouping? grouping})> _groupingOptions = [
+  (label: 'Sin agrupar', grouping: null),
+  (label: 'Especialidad', grouping: AppointmentGrouping.specialty),
+  (label: 'Médico', grouping: AppointmentGrouping.doctor),
+  (label: 'Consultorio', grouping: AppointmentGrouping.clinic),
+  (label: 'Fecha', grouping: AppointmentGrouping.date),
+];
+
 class _AppointmentStatisticsTabState
     extends ConsumerState<AppointmentStatisticsTab>
     with AutomaticKeepAliveClientMixin<AppointmentStatisticsTab> {
@@ -47,6 +55,11 @@ class _AppointmentStatisticsTabState
   /// La consulta en pantalla, para que "Reintentar" la repita igual.
   DateTime? _requestedFrom;
   DateTime? _requestedTo;
+  AppointmentGrouping? _requestedGrouping;
+
+  /// El desglose elegido; `null` es "Sin agrupar". Vive en el State, así que
+  /// el keep-alive lo conserva al cambiar de pestaña.
+  AppointmentGrouping? _grouping;
 
   AppointmentStatistics? _result;
   String? _error;
@@ -59,7 +72,7 @@ class _AppointmentStatisticsTabState
   @override
   void initState() {
     super.initState();
-    _fetch(null, null);
+    _fetch(null, null, null);
   }
 
   @override
@@ -69,9 +82,14 @@ class _AppointmentStatisticsTabState
     super.dispose();
   }
 
-  Future<void> _fetch(DateTime? from, DateTime? to) async {
+  Future<void> _fetch(
+    DateTime? from,
+    DateTime? to,
+    AppointmentGrouping? grouping,
+  ) async {
     _requestedFrom = from;
     _requestedTo = to;
+    _requestedGrouping = grouping;
     final id = ++_requestId;
     if (!_loading || _error != null) {
       setState(() {
@@ -83,7 +101,11 @@ class _AppointmentStatisticsTabState
       final repository = await ref.read(
         appointmentStatisticsRepositoryProvider.future,
       );
-      final result = await repository.statistics(from: from, to: to);
+      final result = await repository.statistics(
+        from: from,
+        to: to,
+        grouping: grouping,
+      );
       if (!mounted || id != _requestId) return;
       _fromController.text = formatUiDate(result.from);
       _toController.text = formatUiDate(result.to);
@@ -120,7 +142,13 @@ class _AppointmentStatisticsTabState
       return;
     }
     setState(() => _periodError = null);
-    _fetch(from, to);
+    _fetch(from, to, _grouping);
+  }
+
+  void _selectGrouping(AppointmentGrouping? grouping) {
+    if (grouping == _grouping) return;
+    setState(() => _grouping = grouping);
+    _fetch(_chosenFrom, _chosenTo, grouping);
   }
 
   /// Se conserva el State al cambiar de pestaña: no se pierden el período ni
@@ -140,6 +168,25 @@ class _AppointmentStatisticsTabState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text('Agrupar por', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final option in _groupingOptions)
+                ChoiceChip(
+                  label: Text(option.label),
+                  selected: _grouping == option.grouping,
+                  onSelected: _loading
+                      ? null
+                      : (selected) {
+                          if (selected) _selectGrouping(option.grouping);
+                        },
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
           PeriodFilter(
             fromController: _fromController,
             toController: _toController,
@@ -154,7 +201,8 @@ class _AppointmentStatisticsTabState
           else if (_error != null)
             _ErrorNotice(
               message: _error!,
-              onRetry: () => _fetch(_requestedFrom, _requestedTo),
+              onRetry: () =>
+                  _fetch(_requestedFrom, _requestedTo, _requestedGrouping),
             )
           else if (result != null)
             _Results(result: result),
