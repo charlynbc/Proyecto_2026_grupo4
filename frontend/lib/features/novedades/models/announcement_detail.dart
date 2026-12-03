@@ -1,8 +1,26 @@
+/// Lee `urlMiniatura` con tolerancia: es opcional, así que ausente, `null`,
+/// algo que no es texto, vacío, en blanco o que no es una URL http(s) con host
+/// se lee como `null` (se usa el original) y nunca invalida la novedad.
+String? readThumbnailUrl(Object? value) {
+  if (value is! String) return null;
+  final text = value.trim();
+  final uri = Uri.tryParse(text);
+  if (text.isEmpty ||
+      uri == null ||
+      !uri.hasAuthority ||
+      uri.host.isEmpty ||
+      !['https', 'http'].contains(uri.scheme)) {
+    return null;
+  }
+  return text;
+}
+
 class AnnouncementImage {
   const AnnouncementImage({
     required this.id,
     required this.order,
     required this.url,
+    this.thumbnailUrl,
   });
 
   factory AnnouncementImage.fromJson(Map<String, dynamic> json) {
@@ -18,12 +36,27 @@ class AnnouncementImage {
         !['https', 'http'].contains(uri.scheme)) {
       throw const FormatException('Imagen inválida');
     }
-    return AnnouncementImage(id: id, order: order, url: url);
+    return AnnouncementImage(
+      id: id,
+      order: order,
+      url: url,
+      thumbnailUrl: readThumbnailUrl(json['urlMiniatura']),
+    );
   }
 
   final int id;
   final int order;
   final String url;
+
+  /// La copia reducida (`urlMiniatura`), o `null` si no viene o falló su firma.
+  final String? thumbnailUrl;
+
+  /// Lo que se muestra donde alcanza la miniatura: ella si hay, y si no el
+  /// original. Nunca un valor en blanco.
+  String get displayUrl =>
+      thumbnailUrl != null && thumbnailUrl!.trim().isNotEmpty
+      ? thumbnailUrl!
+      : url;
 }
 
 /// Respuesta de GET /api/anuncios/{id} (#67). No completa contenido ausente.
