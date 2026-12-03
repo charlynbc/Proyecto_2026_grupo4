@@ -24,16 +24,17 @@ ImageProvider announcementImageProvider({
   required int? imageId,
   required String url,
   required int? cacheWidth,
+  AnnouncementImageVariant variant = AnnouncementImageVariant.original,
 }) {
   if (imageId == null) {
-    return cacheWidth == null
-        ? NetworkImage(url)
-        : ResizeImage(NetworkImage(url), width: cacheWidth);
+    final source = announcementImageSource(url);
+    return cacheWidth == null ? source : ResizeImage(source, width: cacheWidth);
   }
   return AnnouncementImageProvider(
     imageId: imageId,
     url: url,
     cacheWidth: cacheWidth,
+    variant: variant,
   );
 }
 

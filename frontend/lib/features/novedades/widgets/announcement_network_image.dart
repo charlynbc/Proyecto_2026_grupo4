@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../announcement_image_provider.dart';
 import '../announcement_images.dart';
 
 /// Una imagen de red de una novedad. Arma el proveedor (con la caché por id
@@ -19,6 +20,7 @@ class AnnouncementNetworkImage extends StatelessWidget {
     this.semanticLabel,
     this.excludeFromSemantics = false,
     this.imageKey,
+    this.variant = AnnouncementImageVariant.original,
   });
 
   /// El id de la imagen del contrato, que es la clave de la caché. Si no
@@ -39,6 +41,10 @@ class AnnouncementNetworkImage extends StatelessWidget {
   /// La clave del `Image` que se dibuja.
   final Key? imageKey;
 
+  /// Si [url] es la miniatura o el original. Es `thumbnail` solo cuando la
+  /// URL que se pasa es de verdad la miniatura.
+  final AnnouncementImageVariant variant;
+
   @override
   Widget build(BuildContext context) {
     return Image(
@@ -47,6 +53,7 @@ class AnnouncementNetworkImage extends StatelessWidget {
         imageId: imageId,
         url: url,
         cacheWidth: cacheWidth,
+        variant: variant,
       ),
       width: width,
       fit: fit,
