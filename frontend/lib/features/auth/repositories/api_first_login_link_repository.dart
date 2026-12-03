@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/network/api_routes.dart';
+import '../models/activation_contact.dart';
 import 'auth_errors.dart';
 import 'first_login_link_repository.dart';
 import 'first_login_repository.dart';
@@ -13,12 +14,13 @@ class ApiFirstLoginLinkRepository implements FirstLoginLinkRepository {
   final Dio _dio;
 
   @override
-  Future<void> validateLink({required String token}) async {
+  Future<ActivationContact?> validateLink({required String token}) async {
     try {
-      await _dio.post<void>(
+      final response = await _dio.post<Object>(
         ApiRoutes.authFirstLoginValidate,
         data: {'token': token},
       );
+      return ActivationContact.tryParse(response.data);
     } on DioException catch (e) {
       if (apiErrorCode(e) == 'ENLACE_INVALIDO') {
         final data = e.response?.data;

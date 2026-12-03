@@ -1,3 +1,4 @@
+import 'package:agenda_medica/features/auth/models/activation_contact.dart';
 import 'package:agenda_medica/features/auth/repositories/fake_first_login_link_repository.dart';
 import 'package:agenda_medica/features/auth/repositories/fake_password_recovery_link_repository.dart';
 import 'package:agenda_medica/features/auth/repositories/first_login_repository.dart';
@@ -43,9 +44,27 @@ void main() {
       });
     }
 
-    test('el token "cualquiera" se acepta', () async {
-      await _firstLogin().validateLink(token: 'cualquiera');
+    test('el token "cualquiera" se acepta y trae datos de ejemplo', () async {
+      final contact = await _firstLogin().validateLink(token: 'cualquiera');
+
+      expect(contact, isNotNull);
+      expect(contact!.phone1, '099123456');
+      expect(contact.phone2, '098765432');
+      expect(contact.address, 'Av. 18 de Julio 1234, Montevideo');
     });
+
+    for (final token in ['vencido', 'usado']) {
+      test('el token "$token" no devuelve datos, solo el rechazo', () async {
+        ActivationContact? contact;
+        try {
+          contact = await _firstLogin().validateLink(token: token);
+        } on InvalidActivationLinkException {
+          // Esperado.
+        }
+
+        expect(contact, isNull);
+      });
+    }
 
     test('validar dos veces el mismo token no lo gasta', () async {
       final fake = _firstLogin();

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:agenda_medica/features/auth/models/activation_contact.dart';
 import 'package:agenda_medica/features/auth/repositories/api_first_login_link_repository.dart';
 import 'package:agenda_medica/features/auth/repositories/auth_repository.dart';
 import 'package:agenda_medica/features/auth/repositories/first_login_repository.dart';
@@ -15,6 +16,9 @@ class _Adapter implements HttpClientAdapter {
       withoutResponse = false;
 
   _Adapter.empty(this.status) : raw = '', withoutResponse = false;
+
+  /// Un cuerpo JSON cualquiera, aunque no sea un mapa.
+  _Adapter.rawJson(this.status, this.raw) : withoutResponse = false;
 
   _Adapter.withoutResponse() : status = 0, raw = '', withoutResponse = true;
 
@@ -52,7 +56,7 @@ class _Adapter implements HttpClientAdapter {
 ApiFirstLoginLinkRepository _repo(_Adapter adapter) =>
     ApiFirstLoginLinkRepository(Dio()..httpClientAdapter = adapter);
 
-Future<void> _validate(ApiFirstLoginLinkRepository repo) =>
+Future<ActivationContact?> _validate(ApiFirstLoginLinkRepository repo) =>
     repo.validateLink(token: 'abc123');
 
 void main() {
@@ -80,9 +84,57 @@ void main() {
     expect(adapter.last!.headers.containsKey('Authorization'), isFalse);
   });
 
-  test('200 sin cuerpo termina sin error', () async {
-    await expectLater(_validate(_repo(_Adapter.empty(200))), completes);
+  test(
+    '200 sin cuerpo (servidor viejo) termina sin error y sin datos',
+    () async {
+      await expectLater(
+        _validate(_repo(_Adapter.empty(200))),
+        completion(isNull),
+      );
+    },
+  );
+
+  test('200 con los tres datos de contacto los devuelve', () async {
+    final contact = await _validate(
+      _repo(
+        _Adapter.json(200, {
+          'telefono1': '099111222',
+          'telefono2': '098333444',
+          'direccion': 'Av. Italia 1234',
+        }),
+      ),
+    );
+
+    expect(contact, isNotNull);
+    expect(contact!.phone1, '099111222');
+    expect(contact.phone2, '098333444');
+    expect(contact.address, 'Av. Italia 1234');
   });
+
+  test('200 con telefono2 y direccion null los devuelve como null', () async {
+    final contact = await _validate(
+      _repo(
+        _Adapter.json(200, {
+          'telefono1': '099111222',
+          'telefono2': null,
+          'direccion': null,
+        }),
+      ),
+    );
+
+    expect(contact!.phone1, '099111222');
+    expect(contact.phone2, isNull);
+    expect(contact.address, isNull);
+  });
+
+  for (final raw in ['[1,2]', '"texto"', '{}', '{"direccion":"Calle 1"}']) {
+    test('200 con un cuerpo raro ($raw) no da datos ni error', () async {
+      await expectLater(
+        _validate(_repo(_Adapter.rawJson(200, raw))),
+        completion(isNull),
+      );
+    });
+  }
 
   test('400 ENLACE_INVALIDO da InvalidActivationLinkException con el '
       'mensaje del contrato', () {
