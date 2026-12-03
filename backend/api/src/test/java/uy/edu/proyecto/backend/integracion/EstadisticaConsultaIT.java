@@ -1,6 +1,7 @@
 package uy.edu.proyecto.backend.integracion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
@@ -76,7 +77,10 @@ class EstadisticaConsultaIT extends BaseIntegracionIT {
     }
 
     private void consulta(String fecha, String estado, long socio, String agendadaEn) {
-        long numero = numero(fecha);
+        insertarConsulta(numero(fecha), estado, socio, agendadaEn);
+    }
+
+    private void insertarConsulta(long numero, String estado, long socio, String agendadaEn) {
         switch (estado) {
             case "AGENDADA" -> jdbc.update(
                     "INSERT INTO consulta (id_socio, id_numero, estado, agendada_en)"
@@ -96,6 +100,106 @@ class EstadisticaConsultaIT extends BaseIntegracionIT {
                             + " ?::timestamptz, ?, now(), 'Medico ausente')",
                     socio, numero, agendadaEn, idFuncionario);
             default -> throw new IllegalArgumentException(estado);
+        }
+    }
+
+    // Segundo patron: otro medico, otra especialidad y otro consultorio, para el desglose.
+    private long medico2;
+    private long consultorio2;
+    private long patron2;
+    private final List<Long> semanales2 = new ArrayList<>();
+    private final Map<String, List<Long>> numerosPorFecha2 = new HashMap<>();
+    private final Map<String, Integer> usados2 = new HashMap<>();
+
+    private void crearSegundoPatron() {
+        numerosPorFecha2.clear();
+        usados2.clear();
+        semanales2.clear();
+        medico2 = cuenta(ci(1000010), "Marta", "Mora", "MEDICO", true);
+        jdbc.update("INSERT INTO medico_especialidad VALUES (?, ?)", medico2, idEspecialidadConPase);
+        consultorio2 = jdbc.queryForObject(
+                "INSERT INTO consultorio (nombre, ubicacion) VALUES ('Consultorio 2', 'Primer piso')"
+                        + " RETURNING id_consultorio", Long.class);
+        patron2 = jdbc.queryForObject(
+                "INSERT INTO turno_semanal (id_medico, id_especialidad, id_consultorio,"
+                        + " id_funcionario_alta, dia_semana, fecha_inicio, fecha_fin)"
+                        + " VALUES (?, ?, ?, ?, 1, DATE '2026-01-01', DATE '2099-12-31')"
+                        + " RETURNING id_turno_semanal",
+                Long.class, medico2, idEspecialidadConPase, consultorio2, idFuncionario);
+        for (int i = 1; i <= NUMEROS_POR_FECHA; i++) {
+            int minutos = 8 * 60 + (i - 1) * 20;
+            semanales2.add(jdbc.queryForObject(
+                    "INSERT INTO numero_semanal (id_turno_semanal, numero, hora_inicio, hora_fin)"
+                            + " VALUES (?, ?, ?::time, ?::time) RETURNING id_numero_semanal",
+                    Long.class, patron2, i, hora(minutos), hora(minutos + 20)));
+        }
+    }
+
+    private long numero2(String fecha) {
+        List<Long> numeros = numerosPorFecha2.computeIfAbsent(fecha, f -> {
+            long turno = jdbc.queryForObject(
+                    "INSERT INTO turno (id_turno_semanal, id_consultorio, fecha, estado)"
+                            + " VALUES (?, ?, ?::date, 'ACTIVO') RETURNING id_turno",
+                    Long.class, patron2, consultorio2, f);
+            List<Long> ids = new ArrayList<>();
+            for (int i = 1; i <= NUMEROS_POR_FECHA; i++) {
+                int minutos = 8 * 60 + (i - 1) * 20;
+                ids.add(jdbc.queryForObject(
+                        "INSERT INTO numero (id_turno, id_numero_semanal, numero, hora_inicio, hora_fin)"
+                                + " VALUES (?, ?, ?, ?::time, ?::time) RETURNING id_numero",
+                        Long.class, turno, semanales2.get(i - 1), i, hora(minutos), hora(minutos + 20)));
+            }
+            return ids;
+        });
+        int indice = usados2.merge(fecha, 1, Integer::sum) - 1;
+        return numeros.get(indice);
+    }
+
+    private void consultaDelSegundoPatron(String fecha, String estado, long socio) {
+        insertarConsulta(numero2(fecha), estado, socio, "2026-02-01 10:00:00-03");
+    }
+
+    /**
+     * Siete consultas de marzo en dos patrones. Primero (Mario Medina, Medicina General, Consultorio 1): 4.
+     * Segundo (Marta Mora, Cardiologia, Consultorio 2): 3. Los dias son 10 (3), 11 (2) y 12 (2).
+     * Totales: ATENDIDA 3, CANCELADA_SOCIO 1, NO_ASISTIO 1, NO_ATENDIDA 1, NO_SE_PRESENTO 1.
+     */
+    private void sembrarDosPatrones() {
+        crearSegundoPatron();
+        consulta("2026-03-10", "AGENDADA", idSocio1);
+        consulta("2026-03-10", "ATENDIDA", idSocio4);
+        consulta("2026-03-11", "CANCELADA_SOCIO", idSocio3);
+        consulta("2026-03-11", "ATENDIDA", idSocio2);
+        consultaDelSegundoPatron("2026-03-10", "AGENDADA", idSocio2);
+        aviso(idSocio2, "2026-03-10");
+        consultaDelSegundoPatron("2026-03-12", "ATENDIDA", idSocio1);
+        consultaDelSegundoPatron("2026-03-12", "NO_SE_PRESENTO", idSocio2);
+    }
+
+    private static final List<String> ESTADOS = List.of("AGENDADA", "ATENDIDA", "CANCELADA_SOCIO",
+            "CANCELADA_INSTITUCION", "NO_ASISTIO", "NO_ATENDIDA", "NO_SE_PRESENTO");
+
+    private static void assertItem(JsonNode item, Long id, String nombre, String apellido, String ubicacion,
+            String fecha, long total, long... estados) {
+        assertEquals(id, item.path("id").isNull() ? null : (Long) item.path("id").asLong(), item.toString());
+        assertCampo(item, "nombre", nombre);
+        assertCampo(item, "apellido", apellido);
+        assertCampo(item, "ubicacion", ubicacion);
+        assertCampo(item, "fecha", fecha);
+        assertEquals(7, item.path("estados").size(), item.toString());
+        for (int i = 0; i < ESTADOS.size(); i++) {
+            assertEquals(estados[i], item.path("estados").path(ESTADOS.get(i)).asLong(), ESTADOS.get(i));
+        }
+        assertEquals(total, item.path("total").asLong());
+    }
+
+    /** El campo esta presente siempre: null cuando no aplica, nunca ausente. */
+    private static void assertCampo(JsonNode item, String campo, String esperado) {
+        assertTrue(item.has(campo), "falta el campo " + campo + " en " + item);
+        if (esperado == null) {
+            assertTrue(item.path(campo).isNull(), campo + " deberia ser null en " + item);
+        } else {
+            assertEquals(esperado, item.path(campo).asString(), campo);
         }
     }
 
@@ -303,6 +407,161 @@ class EstadisticaConsultaIT extends BaseIntegracionIT {
         assertEquals(403, get(RUTA, tokenEmpleado(ciFuncionario)).estado());
         assertEquals(403, get(RUTA, tokenEmpleado(ciMedico)).estado());
         assertEquals(200, get(RUTA, tokenEmpleado(ciAdmin)).estado());
+    }
+
+    @Test
+    void agruparPorEspecialidadDesglosaOrdenadoPorTotal() {
+        sembrarDosPatrones();
+
+        JsonNode json = comoAdmin(MARZO + "&agruparPor=ESPECIALIDAD");
+
+        assertEquals("ESPECIALIDAD", json.path("agruparPor").asString());
+        assertEquals(2, json.path("items").size());
+        assertItem(json.path("items").get(0), idEspecialidad, "Medicina General", null, null, null, 4,
+                0, 2, 1, 0, 1, 0, 0);
+        assertItem(json.path("items").get(1), idEspecialidadConPase, "Cardiologia", null, null, null, 3,
+                0, 1, 0, 0, 0, 1, 1);
+    }
+
+    @Test
+    void agruparPorMedicoTraeNombreYApellidoDelMedico() {
+        sembrarDosPatrones();
+
+        JsonNode json = comoAdmin(MARZO + "&agruparPor=MEDICO");
+
+        assertEquals("MEDICO", json.path("agruparPor").asString());
+        assertEquals(2, json.path("items").size());
+        assertItem(json.path("items").get(0), idMedico, "Mario", "Medina", null, null, 4, 0, 2, 1, 0, 1, 0, 0);
+        assertItem(json.path("items").get(1), medico2, "Marta", "Mora", null, null, 3, 0, 1, 0, 0, 0, 1, 1);
+    }
+
+    @Test
+    void agruparPorConsultorioTraeNombreYUbicacionDelConsultorioDelTurno() {
+        sembrarDosPatrones();
+
+        JsonNode json = comoAdmin(MARZO + "&agruparPor=CONSULTORIO");
+
+        assertEquals("CONSULTORIO", json.path("agruparPor").asString());
+        assertEquals(2, json.path("items").size());
+        assertItem(json.path("items").get(0), idConsultorio, "Consultorio 1", null, "Planta baja", null, 4,
+                0, 2, 1, 0, 1, 0, 0);
+        assertItem(json.path("items").get(1), consultorio2, "Consultorio 2", null, "Primer piso", null, 3,
+                0, 1, 0, 0, 0, 1, 1);
+    }
+
+    @Test
+    void agruparPorFechaVaDeMenorAMayorConIdYNombreEnNull() {
+        sembrarDosPatrones();
+
+        JsonNode json = comoAdmin(MARZO + "&agruparPor=FECHA");
+
+        assertEquals("FECHA", json.path("agruparPor").asString());
+        assertEquals(3, json.path("items").size());
+        assertItem(json.path("items").get(0), null, null, null, null, "2026-03-10", 3, 0, 1, 0, 0, 1, 1, 0);
+        assertItem(json.path("items").get(1), null, null, null, null, "2026-03-11", 2, 0, 1, 1, 0, 0, 0, 0);
+        assertItem(json.path("items").get(2), null, null, null, null, "2026-03-12", 2, 0, 1, 0, 0, 0, 0, 1);
+    }
+
+    @Test
+    void losGruposSumanLosTotalesDeLaRespuestaSinAgrupar() {
+        sembrarDosPatrones();
+        JsonNode sinAgrupar = comoAdmin(MARZO);
+        assertEquals(7, sinAgrupar.path("totalConsultas").asLong());
+
+        for (String agrupacion : List.of("ESPECIALIDAD", "MEDICO", "CONSULTORIO", "FECHA")) {
+            JsonNode json = comoAdmin(MARZO + "&agruparPor=" + agrupacion);
+
+            assertEquals(sinAgrupar.path("estados"), json.path("estados"), agrupacion);
+            assertEquals(7, json.path("totalConsultas").asLong(), agrupacion);
+            long sumaTotales = 0;
+            for (JsonNode item : json.path("items")) {
+                long sumaEstados = 0;
+                for (JsonNode cantidad : item.path("estados")) {
+                    sumaEstados += cantidad.asLong();
+                }
+                assertEquals(sumaEstados, item.path("total").asLong(), agrupacion);
+                sumaTotales += item.path("total").asLong();
+            }
+            assertEquals(7, sumaTotales, agrupacion);
+            for (String estado : ESTADOS) {
+                long porEstado = 0;
+                for (JsonNode item : json.path("items")) {
+                    porEstado += item.path("estados").path(estado).asLong();
+                }
+                assertEquals(sinAgrupar.path("estados").path(estado).asLong(), porEstado, agrupacion + " " + estado);
+            }
+        }
+    }
+
+    @Test
+    void losGruposSinConsultasDelPeriodoNoAparecen() {
+        crearSegundoPatron();
+        consulta("2026-03-10", "ATENDIDA", idSocio1);
+
+        for (String agrupacion : List.of("ESPECIALIDAD", "MEDICO", "CONSULTORIO", "FECHA")) {
+            JsonNode json = comoAdmin(MARZO + "&agruparPor=" + agrupacion);
+            assertEquals(1, json.path("items").size(), agrupacion);
+        }
+        JsonNode vacio = comoAdmin("?desde=2026-05-01&hasta=2026-05-31&agruparPor=MEDICO");
+        assertEquals("MEDICO", vacio.path("agruparPor").asString());
+        assertTrue(vacio.path("items").isArray());
+        assertEquals(0, vacio.path("items").size());
+    }
+
+    @Test
+    void agruparPorAceptaMinusculasYEspaciosYDevuelveElValorEnMayusculas() {
+        sembrarDosPatrones();
+
+        assertEquals("MEDICO", comoAdmin(MARZO + "&agruparPor=medico").path("agruparPor").asString());
+        assertEquals("FECHA", comoAdmin(MARZO + "&agruparPor=%20Fecha%20").path("agruparPor").asString());
+    }
+
+    @Test
+    void agruparPorVacioOEnBlancoEquivaleASinAgrupar() {
+        consulta("2026-03-10", "ATENDIDA", idSocio1);
+
+        for (String valor : List.of("", "%20%20")) {
+            JsonNode json = comoAdmin(MARZO + "&agruparPor=" + valor);
+            assertFalse(json.has("agruparPor"), valor);
+            assertFalse(json.has("items"), valor);
+        }
+    }
+
+    @Test
+    void sinAgruparPorLaRespuestaNoTraeAgruparPorNiItems() {
+        consulta("2026-03-10", "ATENDIDA", idSocio1);
+
+        JsonNode json = comoAdmin(MARZO);
+
+        assertFalse(json.has("agruparPor"));
+        assertFalse(json.has("items"));
+        assertEquals(7, json.path("estados").size());
+    }
+
+    @Test
+    void agruparPorInvalidoDevuelve400ConCodigoValidacionYNoTocaLaBase() {
+        consulta("2026-03-10", "ATENDIDA", idSocio1);
+        Long antes = jdbc.queryForObject("SELECT count(*) FROM consulta", Long.class);
+        String admin = tokenEmpleado(ciAdmin);
+
+        for (String valor : List.of("otro", "ESPECIALIDADES", "MEDICO%2CFECHA", "1",
+                "MEDICO'%3B%20DROP%20TABLE%20consulta%3B--")) {
+            Respuesta r = get(RUTA + MARZO + "&agruparPor=" + valor, admin);
+            assertEquals(400, r.estado(), valor);
+            assertEquals("VALIDACION", r.codigo(), valor);
+        }
+        assertEquals(antes, jdbc.queryForObject("SELECT count(*) FROM consulta", Long.class));
+    }
+
+    @Test
+    void elDesgloseSoloLoVeElAdministrador() {
+        String ruta = RUTA + MARZO + "&agruparPor=MEDICO";
+
+        assertEquals(401, get(ruta, null).estado());
+        assertEquals(403, get(ruta, tokenSocio(ciSocio1)).estado());
+        assertEquals(403, get(ruta, tokenEmpleado(ciFuncionario)).estado());
+        assertEquals(403, get(ruta, tokenEmpleado(ciMedico)).estado());
+        assertEquals(200, get(ruta, tokenEmpleado(ciAdmin)).estado());
     }
 
     @Test
