@@ -99,7 +99,7 @@ void main() {
         type: 'HISTORIA_ACTUALIZADA',
         title: 'Historia clínica actualizada',
         consultaId: 9005,
-        content: 'Tu historia clínica fue actualizada',
+        content: 'Se agregó a tu historia clínica la consulta de Cardiología del 14/10/2026 con Marta Rodríguez',
         createdAt: DateTime.utc(2026, 10, 14, 13, 12),
       );
       await _pump(tester, sinPunto, onTap: () {});
@@ -110,8 +110,8 @@ void main() {
 
       expect(
         label,
-        'Historia clínica actualizada. Tu historia clínica fue actualizada. '
-        '14/10/2026 10:12',
+        'Historia clínica actualizada. '
+        'Se agregó a tu historia clínica la consulta de Cardiología del 14/10/2026 con Marta Rodríguez. 14/10/2026 10:12',
       );
       handle.dispose();
     });
