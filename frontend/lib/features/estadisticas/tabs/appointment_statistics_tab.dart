@@ -9,6 +9,7 @@ import '../consultas/providers/appointment_statistics_provider.dart';
 import '../consultas/repositories/appointment_statistics_repository.dart';
 import '../widgets/period_filter.dart';
 import '../widgets/period_label.dart';
+import '../consultas/widgets/appointment_group_cards.dart';
 import '../consultas/widgets/appointment_status_bars.dart';
 import '../consultas/widgets/appointment_summary_cards.dart';
 
@@ -205,7 +206,7 @@ class _AppointmentStatisticsTabState
                   _fetch(_requestedFrom, _requestedTo, _requestedGrouping),
             )
           else if (result != null)
-            _Results(result: result),
+            _Results(result: result, requestedGrouping: _requestedGrouping),
         ],
       ),
     );
@@ -259,9 +260,10 @@ class _ErrorNotice extends StatelessWidget {
 }
 
 class _Results extends StatelessWidget {
-  const _Results({required this.result});
+  const _Results({required this.result, required this.requestedGrouping});
 
   final AppointmentStatistics result;
+  final AppointmentGrouping? requestedGrouping;
 
   @override
   Widget build(BuildContext context) {
@@ -276,6 +278,15 @@ class _Results extends StatelessWidget {
         // sin barras. El gráfico lleva el nombre y la cantidad de cada estado,
         // así que no hay lista debajo.
         AppointmentStatusBars(statistics: result),
+        if (requestedGrouping != null) ...[
+          const SizedBox(height: 24),
+          // Una clave por respuesta: cada una arranca en los primeros 20.
+          AppointmentGroupCards(
+            key: ObjectKey(result),
+            statistics: result,
+            requestedGrouping: requestedGrouping,
+          ),
+        ],
       ],
     );
   }

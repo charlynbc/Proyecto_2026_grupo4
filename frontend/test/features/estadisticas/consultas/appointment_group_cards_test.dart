@@ -1,0 +1,457 @@
+import 'package:agenda_medica/features/estadisticas/consultas/models/appointment_statistics.dart';
+import 'package:agenda_medica/features/estadisticas/consultas/providers/appointment_statistics_provider.dart';
+import 'package:agenda_medica/features/estadisticas/consultas/repositories/appointment_statistics_repository.dart';
+import 'package:agenda_medica/features/estadisticas/tabs/appointment_statistics_tab.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../helpers/load_roboto.dart';
+import 'appointment_statistics_fixtures.dart';
+
+/// Responde con lo que diga [answer], sin mirar qué agrupación se pidió.
+class _Repository implements AppointmentStatisticsRepository {
+  _Repository(this.answer);
+
+  AppointmentStatistics Function(AppointmentGrouping? grouping) answer;
+  final calls = <AppointmentGrouping?>[];
+
+  @override
+  Future<AppointmentStatistics> statistics({
+    DateTime? from,
+    DateTime? to,
+    AppointmentGrouping? grouping,
+  }) async {
+    calls.add(grouping);
+    return answer(grouping);
+  }
+}
+
+Widget _app(AppointmentStatisticsRepository repository, {double scale = 1}) =>
+    ProviderScope(
+      overrides: [
+        appointmentStatisticsRepositoryProvider.overrideWith(
+          (ref) async => repository,
+        ),
+      ],
+      child: MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: const Scaffold(body: AppointmentStatisticsTab()),
+      ),
+    );
+
+Future<void> _pump(
+  WidgetTester tester,
+  AppointmentStatisticsRepository repository, {
+  Size size = const Size(900, 3000),
+  double scale = 1,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(_app(repository, scale: scale));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _pick(WidgetTester tester, String label) async {
+  final chip = find.widgetWithText(ChoiceChip, label);
+  await tester.ensureVisible(chip);
+  await tester.tap(chip);
+  await tester.pumpAndSettle();
+}
+
+AppointmentStatistics _grouped(
+  AppointmentGrouping grouping,
+  List<AppointmentGroup> groups,
+) => statisticsOf(groupedBy: grouping, groups: groups);
+
+List<AppointmentGroup> _specialties(int count) => [
+  for (var i = 1; i <= count; i++) groupOf(id: i, name: 'Especialidad $i'),
+];
+
+Finder _card(int index) => find.byKey(Key('stats-group-card-$index'));
+
+Finder _cards() => find.byWidgetPredicate(
+  (widget) =>
+      widget.key is ValueKey<String> &&
+      (widget.key! as ValueKey<String>).value.startsWith('stats-group-card-'),
+);
+
+Finder _textIn(Finder parent, String text) =>
+    find.descendant(of: parent, matching: find.text(text));
+
+String _shown(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const Key('stats-groups-shown'))).data!;
+
+void main() {
+  setUpAll(loadRoboto);
+
+  group('qué se muestra', () {
+    testWidgets('sin agrupar no hay título ni tarjetas de grupo', (
+      tester,
+    ) async {
+      await _pump(tester, _Repository((_) => statisticsOf()));
+
+      expect(find.byKey(const Key('stats-groups-title')), findsNothing);
+      expect(_cards(), findsNothing);
+      expect(find.byKey(const Key('stats-groups-unavailable')), findsNothing);
+      expect(find.byKey(const Key('stats-groups-empty')), findsNothing);
+    });
+
+    testWidgets('por especialidad: título, nombre, total y siete estados', (
+      tester,
+    ) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, [
+          groupOf(id: 3, name: 'Cardiología'),
+          groupOf(
+            id: 4,
+            name: 'Dermatología',
+            counts: [0, 1, 0, 0, 0, 0, 0],
+            total: 1,
+          ),
+        ]),
+      );
+      await _pump(tester, repository);
+      await _pick(tester, 'Especialidad');
+
+      expect(
+        tester.widget<Text>(find.byKey(const Key('stats-groups-title'))).data,
+        'Consultas por especialidad',
+      );
+      expect(_cards(), findsNWidgets(2));
+      expect(_textIn(_card(0), 'Cardiología'), findsOneWidget);
+      expect(_textIn(_card(0), '50 consultas'), findsOneWidget);
+      // En singular solo con exactamente 1.
+      expect(_textIn(_card(1), '1 consulta'), findsOneWidget);
+      // Los siete estados, en orden, con su cantidad.
+      final counts = [10, 30, 4, 1, 3, 1, 1];
+      for (var i = 0; i < 7; i++) {
+        expect(_textIn(_card(0), statusLabels[i]), findsOneWidget);
+        final row = find.byKey(Key('stats-group-0-state-$i'));
+        expect(_textIn(row, statusLabels[i]), findsOneWidget);
+        expect(_textIn(row, '${counts[i]}'), findsOneWidget);
+      }
+      // Las filas van una debajo de otra en el orden fijo.
+      final tops = [
+        for (var i = 0; i < 7; i++)
+          tester.getTopLeft(find.byKey(Key('stats-group-0-state-$i'))).dy,
+      ];
+      expect([...tops]..sort(), tops);
+    });
+
+    testWidgets('el total de la tarjeta es el del servidor, no la suma', (
+      tester,
+    ) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, [
+          groupOf(id: 3, name: 'Cardiología', total: 77),
+        ]),
+      );
+      await _pump(tester, repository);
+      await _pick(tester, 'Especialidad');
+
+      expect(_textIn(_card(0), '77 consultas'), findsOneWidget);
+      expect(_textIn(_card(0), '50 consultas'), findsNothing);
+    });
+
+    testWidgets('por médico: nombre y apellido; sin apellido, solo el nombre', (
+      tester,
+    ) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.doctor, [
+          groupOf(id: 9, name: 'Carla', lastName: 'Méndez'),
+          groupOf(id: 10, name: 'Esteban'),
+          groupOf(id: 11, name: 'Marta', lastName: ''),
+        ]),
+      );
+      await _pump(tester, repository);
+      await _pick(tester, 'Médico');
+
+      expect(
+        tester.widget<Text>(find.byKey(const Key('stats-groups-title'))).data,
+        'Consultas por médico',
+      );
+      expect(_textIn(_card(0), 'Carla Méndez'), findsOneWidget);
+      expect(_textIn(_card(1), 'Esteban'), findsOneWidget);
+      expect(_textIn(_card(2), 'Marta'), findsOneWidget);
+    });
+
+    testWidgets('por consultorio: nombre y ubicación entre paréntesis', (
+      tester,
+    ) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.clinic, [
+          groupOf(id: 3, name: 'Consultorio 3', location: 'Planta baja'),
+          groupOf(id: 7, name: 'Consultorio 7'),
+        ]),
+      );
+      await _pump(tester, repository);
+      await _pick(tester, 'Consultorio');
+
+      expect(
+        tester.widget<Text>(find.byKey(const Key('stats-groups-title'))).data,
+        'Consultas por consultorio',
+      );
+      expect(_textIn(_card(0), 'Consultorio 3 (Planta baja)'), findsOneWidget);
+      expect(_textIn(_card(1), 'Consultorio 7'), findsOneWidget);
+    });
+
+    testWidgets('por fecha: dd/mm/aaaa', (tester) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.date, [
+          groupOf(date: DateTime.utc(2026, 10, 5)),
+          groupOf(date: DateTime.utc(2026, 10, 6)),
+        ]),
+      );
+      await _pump(tester, repository);
+      await _pick(tester, 'Fecha');
+
+      expect(
+        tester.widget<Text>(find.byKey(const Key('stats-groups-title'))).data,
+        'Consultas por fecha',
+      );
+      expect(_textIn(_card(0), '05/10/2026'), findsOneWidget);
+      expect(_textIn(_card(1), '06/10/2026'), findsOneWidget);
+    });
+
+    testWidgets('un grupo sin nombre (fuera de fecha) dice "Sin nombre"', (
+      tester,
+    ) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, [groupOf(id: 3)]),
+      );
+      await _pump(tester, repository);
+      await _pick(tester, 'Especialidad');
+
+      expect(_textIn(_card(0), 'Sin nombre'), findsOneWidget);
+    });
+
+    testWidgets('el título y los nombres siguen a la respuesta, no al chip', (
+      tester,
+    ) async {
+      // Se pide por médico y el servidor contesta por consultorio.
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.clinic, [
+          groupOf(id: 3, name: 'Consultorio 3', location: 'Planta baja'),
+        ]),
+      );
+      await _pump(tester, repository);
+      await _pick(tester, 'Médico');
+
+      expect(
+        tester.widget<Text>(find.byKey(const Key('stats-groups-title'))).data,
+        'Consultas por consultorio',
+      );
+      expect(_textIn(_card(0), 'Consultorio 3 (Planta baja)'), findsOneWidget);
+    });
+
+    testWidgets('las tarjetas se muestran debajo de las barras y no las '
+        'reemplazan', (tester) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, [
+          groupOf(id: 3, name: 'Cardiología'),
+        ]),
+      );
+      await _pump(tester, repository);
+      await _pick(tester, 'Especialidad');
+
+      final chart = find.byKey(const Key('stats-status-chart'));
+      expect(chart, findsOneWidget);
+      expect(
+        tester.getTopLeft(_card(0)).dy,
+        greaterThan(tester.getBottomLeft(chart).dy),
+      );
+    });
+
+    testWidgets('los totales de arriba no cambian al agrupar', (tester) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, [
+          groupOf(id: 3, name: 'Cardiología'),
+        ]),
+      );
+      await _pump(tester, repository);
+      await _pick(tester, 'Especialidad');
+
+      expect(
+        tester.widget<Text>(find.byKey(const Key('stats-total-value'))).data,
+        '200',
+      );
+      for (var i = 0; i < 7; i++) {
+        expect(find.byKey(Key('stats-state-row-$i')), findsOneWidget);
+      }
+    });
+
+    testWidgets('cada tarjeta tiene una sola etiqueta para el lector de '
+        'pantalla', (tester) async {
+      final handle = tester.ensureSemantics();
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, [
+          groupOf(id: 3, name: 'Cardiología'),
+        ]),
+      );
+      await _pump(tester, repository);
+      await _pick(tester, 'Especialidad');
+
+      final node = tester.getSemantics(_card(0));
+      // Exactamente esto: los textos de adentro no se suman ni se repiten.
+      const counts = [10, 30, 4, 1, 3, 1, 1];
+      final expected = StringBuffer('Cardiología, 50 consultas');
+      for (var i = 0; i < 7; i++) {
+        expected.write('. ${statusLabels[i]}: ${counts[i]}');
+      }
+      expect(node.label, expected.toString());
+      handle.dispose();
+    });
+  });
+
+  group('sin desglose y sin consultas', () {
+    testWidgets('sin consultas en el período', (tester) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.doctor, const []),
+      );
+      await _pump(tester, repository);
+      await _pick(tester, 'Médico');
+
+      expect(
+        tester.widget<Text>(find.byKey(const Key('stats-groups-empty'))).data,
+        'Sin consultas en el período',
+      );
+      expect(_cards(), findsNothing);
+      expect(find.byKey(const Key('stats-groups-more')), findsNothing);
+    });
+
+    testWidgets('si se pidió agrupar y no vienen items: aviso y resumen', (
+      tester,
+    ) async {
+      final repository = _Repository((g) => statisticsOf());
+      await _pump(tester, repository);
+      await _pick(tester, 'Médico');
+
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('stats-groups-unavailable')))
+            .data,
+        'El desglose no está disponible por ahora',
+      );
+      expect(_cards(), findsNothing);
+      expect(find.byKey(const Key('stats-error')), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('stats-total-value'))).data,
+        '200',
+      );
+      expect(find.byKey(const Key('stats-status-chart')), findsOneWidget);
+    });
+  });
+
+  group('paginado de a 20', () {
+    testWidgets('45 grupos: 20, 40, 45 y el botón desaparece', (tester) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, _specialties(45)),
+      );
+      await _pump(tester, repository, size: const Size(900, 20000));
+      await _pick(tester, 'Especialidad');
+
+      expect(_cards(), findsNWidgets(20));
+      expect(_shown(tester), 'Mostrando 20 de 45');
+      expect(find.text('Especialidad 20'), findsOneWidget);
+      expect(find.text('Especialidad 21'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('stats-groups-more')));
+      await tester.pumpAndSettle();
+      expect(_cards(), findsNWidgets(40));
+      expect(_shown(tester), 'Mostrando 40 de 45');
+      expect(find.text('Especialidad 40'), findsOneWidget);
+      expect(find.text('Especialidad 41'), findsNothing);
+
+      await tester.tap(find.byKey(const Key('stats-groups-more')));
+      await tester.pumpAndSettle();
+      expect(_cards(), findsNWidgets(45));
+      expect(_shown(tester), 'Mostrando 45 de 45');
+      expect(find.byKey(const Key('stats-groups-more')), findsNothing);
+    });
+
+    testWidgets('exactamente 20 grupos: sin botón', (tester) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, _specialties(20)),
+      );
+      await _pump(tester, repository, size: const Size(900, 20000));
+      await _pick(tester, 'Especialidad');
+
+      expect(_cards(), findsNWidgets(20));
+      expect(find.byKey(const Key('stats-groups-more')), findsNothing);
+    });
+
+    testWidgets('al cambiar de agrupación vuelve a 20', (tester) async {
+      final repository = _Repository(
+        (g) => _grouped(g ?? AppointmentGrouping.specialty, _specialties(45)),
+      );
+      await _pump(tester, repository, size: const Size(900, 20000));
+      await _pick(tester, 'Especialidad');
+      await tester.tap(find.byKey(const Key('stats-groups-more')));
+      await tester.pumpAndSettle();
+      expect(_cards(), findsNWidgets(40));
+
+      await _pick(tester, 'Médico');
+
+      expect(_cards(), findsNWidgets(20));
+      expect(_shown(tester), 'Mostrando 20 de 45');
+    });
+
+    testWidgets('al volver a consultar vuelve a 20', (tester) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, _specialties(45)),
+      );
+      await _pump(tester, repository, size: const Size(900, 20000));
+      await _pick(tester, 'Especialidad');
+      await tester.tap(find.byKey(const Key('stats-groups-more')));
+      await tester.pumpAndSettle();
+      expect(_cards(), findsNWidgets(40));
+
+      await tester.ensureVisible(find.byKey(const Key('stats-consult')));
+      await tester.tap(find.byKey(const Key('stats-consult')));
+      await tester.pumpAndSettle();
+
+      expect(_cards(), findsNWidgets(20));
+    });
+  });
+
+  testWidgets('a 320 px con el texto al doble no desborda y se ve todo', (
+    tester,
+  ) async {
+    final repository = _Repository(
+      (g) => _grouped(AppointmentGrouping.clinic, [
+        groupOf(id: 3, name: 'Consultorio 3', location: 'Planta baja'),
+        groupOf(id: 7, name: 'Consultorio 7', location: 'Piso 1'),
+        groupOf(id: 12, name: 'Consultorio 12', location: 'Piso 2'),
+        groupOf(
+          id: 13,
+          name: 'Consultorio de especialidades',
+          location: 'Subsuelo',
+        ),
+      ]),
+    );
+    await _pump(tester, repository, size: const Size(320, 12000), scale: 2);
+    await _pick(tester, 'Consultorio');
+
+    expect(tester.takeException(), isNull);
+    expect(_cards(), findsNWidgets(4));
+    for (var c = 0; c < 4; c++) {
+      expect(tester.getRect(_card(c)).right, lessThanOrEqualTo(320));
+      for (var i = 0; i < 7; i++) {
+        final row = find.byKey(Key('stats-group-$c-state-$i'));
+        expect(_textIn(row, statusLabels[i]), findsOneWidget);
+        expect(tester.getRect(row).right, lessThanOrEqualTo(320));
+      }
+    }
+    expect(find.text('Consultorio 3 (Planta baja)'), findsOneWidget);
+    expect(
+      find.text('Consultorio de especialidades (Subsuelo)'),
+      findsOneWidget,
+    );
+  });
+}

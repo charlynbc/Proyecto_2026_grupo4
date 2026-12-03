@@ -23,6 +23,27 @@ const statusLabels = [
   'No se presentó a la consulta',
 ];
 
+/// Un grupo ya leído, con los siete estados en el orden de [statusKeys].
+AppointmentGroup groupOf({
+  int? id,
+  String? name,
+  String? lastName,
+  String? location,
+  DateTime? date,
+  List<int> counts = const [10, 30, 4, 1, 3, 1, 1],
+  int total = 50,
+}) => AppointmentGroup(
+  id: id,
+  name: name,
+  lastName: lastName,
+  location: location,
+  date: date,
+  counts: {
+    for (var i = 0; i < statusKeys.length; i++) statusKeys[i]: counts[i],
+  },
+  total: total,
+);
+
 /// La respuesta de ejemplo del contrato de `GET /api/estadisticas/consultas`.
 Map<String, dynamic> contractBody() => {
   'desde': '2026-10-01',
@@ -85,7 +106,11 @@ AppointmentStatistics statisticsOf({
   int cancelled = 20,
   double? percentage = 10.0,
   String percentageText = '10 %',
+  AppointmentGrouping? groupedBy,
+  List<AppointmentGroup>? groups,
 }) => AppointmentStatistics(
+  groupedBy: groupedBy,
+  groups: groups,
   from: DateTime.utc(2026, 10, 1),
   to: DateTime.utc(2026, 10, 31),
   counts: {
