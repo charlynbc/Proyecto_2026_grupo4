@@ -147,6 +147,81 @@ La app queda escuchando en:
 
 - `http://localhost:8080`
 
+### 3.4. Rellenar miniaturas de novedades (tarea manual)
+
+Las novedades publicadas antes de que el backend generara miniaturas devuelven `urlMiniatura: null` en sus
+imágenes. Este programa genera y sube la miniatura (`mini/<uuid>.jpg`, JPEG de hasta 640 px de ancho) de cada
+imagen que todavía no la tiene. Lee el original de Storage, la genera con el mismo código que usa el backend al
+publicar y la guarda con la misma convención. No arranca Spring ni el servidor: es una corrida aparte, de línea de
+comandos.
+
+**Qué es seguro.** El modo de prueba es el predeterminado: lee la base y lista el Storage, pero no descarga
+originales ni escribe nada. El modo real solo agrega objetos `mini/…`: nunca modifica ni borra originales, ni
+escribe en la base (la conexión es de solo lectura). Es idempotente y reanudable: volver a correrlo saltea lo que
+ya tiene miniatura y solo completa lo que falta.
+
+**Variables de entorno** (valores de ejemplo; nunca pegues claves reales en documentos, capturas ni el repositorio):
+
+```powershell
+$env:DB_URL = "jdbc:postgresql://localhost:55432/proyecto_local"
+$env:DB_USER = "proyecto_local"
+$env:DB_PASSWORD = "<contraseña-de-la-base>"
+$env:SUPABASE_URL = "https://<proyecto>.supabase.co"
+$env:SUPABASE_SECRET_KEY = "<clave-de-servicio-de-storage>"   # o SUPABASE_SERVICE_ROLE_KEY
+$env:ANUNCIOS_BUCKET = "anuncios"                              # opcional; por defecto "anuncios"
+```
+
+Si falta una obligatoria, el programa dice cuál (por nombre, sin mostrar valores) y termina con código 2 sin
+tocar nada.
+
+**Modo de prueba** (no escribe nada). Desde `backend\api`:
+
+```powershell
+.\mvnw.cmd -B spring-boot:run "-Dspring-boot.run.main-class=uy.edu.proyecto.backend.anuncio.RellenarMiniaturas"
+```
+
+**Modo real** (agrega las miniaturas que faltan):
+
+```powershell
+.\mvnw.cmd -B spring-boot:run "-Dspring-boot.run.main-class=uy.edu.proyecto.backend.anuncio.RellenarMiniaturas" "-Dspring-boot.run.arguments=--aplicar"
+```
+
+`spring-boot:run` solo ejecuta el `main` indicado: no levanta la aplicación. El `pom.xml` no fija una clase
+principal en el plugin, por eso se pasa con `spring-boot.run.main-class`.
+
+**Parámetros** (se separan con espacios dentro de `spring-boot.run.arguments`):
+
+| Parámetro | Efecto |
+|---|---|
+| `--aplicar` | Modo real. Sin él, es modo de prueba. |
+| `--limite N` | Procesa como máximo N imágenes que no tienen miniatura (para probar con pocas). |
+| `--desde-id N` | Empieza en la imagen con `id_imagen` mayor o igual a N (para reanudar un tramo). |
+| `--informe ruta` | Además de la pantalla, escribe el informe en ese archivo (UTF-8). Usá una ruta fuera del repositorio. |
+
+Ejemplo: `"-Dspring-boot.run.arguments=--aplicar --limite 20 --informe C:\temp\miniaturas.txt"`.
+
+**Cómo leer el informe.** Una línea de resumen:
+
+```text
+Modo: PRUEBA | Revisadas: 120 | Ya tenian miniatura: 80 | Se crearian: 38 | Original no encontrado: 1 | No decodificables: 1 | Fallos al subir: 0 | Duracion: 4200 ms
+```
+
+En modo real dice `Creadas` en lugar de `Se crearian`. Debajo, una línea por imagen con problemas, con el formato
+`ID imagen | ID novedad | referencia | motivo`. No incluye URLs, claves ni datos personales. «Original no
+encontrado» y «No decodificables» son imágenes que hay que revisar a mano (el programa las saltea y sigue);
+«Fallos al subir» y los errores de lectura se resuelven volviendo a correr.
+
+**Si falla una consulta a la base**, el programa imprime la clase del error, el `SQLState` (5 caracteres) y solo la
+primera línea del mensaje del servidor (hasta 200 caracteres). Nunca imprime parámetros, filas, referencias de
+archivos, URLs ni claves.
+
+**Código de salida:** 0 si no hubo errores de infraestructura ni fallos al subir; 1 si los hubo (conviene volver a
+correr y revisar el informe); 2 si los argumentos o las variables de entorno son inválidos.
+
+**Antes de correr el modo real.** La base y el Storage que usa `backend-dev` pueden ser los mismos que usa
+producción. Probá siempre primero en modo de prueba, y corré el modo real solo después de avisar a quien
+administra Supabase y a Lucas.
+
 ## 4. Cómo funciona el backend real
 
 ### 4.1. Seguridad y JWT
