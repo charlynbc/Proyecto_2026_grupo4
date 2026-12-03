@@ -12,8 +12,10 @@ import org.junit.jupiter.api.Test;
 import uy.edu.proyecto.backend.exception.ApiException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -40,6 +42,123 @@ class EstadisticaConsultaServiceTest {
 
         assertEquals(desde, r.desde());
         assertEquals(hasta, r.hasta());
+    }
+
+    @Test
+    void sinAgruparPorLaRespuestaEsLaDeSiempreYElDeDosArgumentosDelegaEnElDeTres() {
+        LocalDate desde = LocalDate.parse("2026-10-01");
+        LocalDate hasta = LocalDate.parse("2026-10-31");
+        when(repository.contarPorEstado(desde, hasta, LocalDate.parse("2026-10-15"))).thenReturn(Map.of());
+
+        EstadisticaConsultaResponse conTres = servicioA("2026-10-15T12:00:00Z").calcular(null, null, null);
+        EstadisticaConsultaResponse conDos = servicioA("2026-10-15T12:00:00Z").calcular(null, null);
+
+        assertEquals(conDos, conTres);
+        assertNull(conTres.agruparPor());
+        assertNull(conTres.items());
+    }
+
+    @Test
+    void unAgruparPorInvalidoSeRechazaSinConsultarLaBase() {
+        EstadisticaConsultaService servicio = servicioA("2026-10-15T12:00:00Z");
+
+        for (String invalido : new String[] {"otro", "ESPECIALIDADES", "medico;fecha"}) {
+            ApiException e = assertThrows(ApiException.class,
+                    () -> servicio.calcular(null, null, invalido), invalido);
+            assertEquals("VALIDACION", e.getCode());
+            assertEquals("agruparPor debe ser ESPECIALIDAD, MEDICO, CONSULTORIO o FECHA", e.getMessage());
+        }
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void unAgruparPorVacioOEnBlancoEquivaleAAusenteYNoAgrupa() {
+        when(repository.contarPorEstado(
+                LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-31"), LocalDate.parse("2026-10-15")))
+                .thenReturn(Map.of());
+
+        for (String vacio : new String[] {"", "   "}) {
+            EstadisticaConsultaResponse r = servicioA("2026-10-15T12:00:00Z").calcular(null, null, vacio);
+            assertNull(r.agruparPor());
+            assertNull(r.items());
+        }
+    }
+
+    private static EstadisticaConsultaResponse.Item item(Long id, String nombre, long agendada, long atendida) {
+        Map<String, Long> estados = new java.util.LinkedHashMap<>();
+        for (String estado : EstadisticaConsultaService.ESTADOS) {
+            estados.put(estado, 0L);
+        }
+        estados.put("AGENDADA", agendada);
+        estados.put("ATENDIDA", atendida);
+        return new EstadisticaConsultaResponse.Item(id, nombre, null, null, null, estados, agendada + atendida);
+    }
+
+    @Test
+    void conAgruparPorAgregaAgruparPorEnMayusculasEItemsSinTocarLosTotales() {
+        LocalDate desde = LocalDate.parse("2026-10-01");
+        LocalDate hasta = LocalDate.parse("2026-10-31");
+        LocalDate hoy = LocalDate.parse("2026-10-15");
+        when(repository.contarPorEstado(desde, hasta, hoy)).thenReturn(Map.of("AGENDADA", 4L, "ATENDIDA", 6L));
+        List<EstadisticaConsultaResponse.Item> filas = List.of(item(3L, "Cardiologia", 3, 4), item(5L, "Pediatria", 1, 2));
+        when(repository.contarPorGrupo(desde, hasta, hoy, AgrupacionConsulta.ESPECIALIDAD)).thenReturn(filas);
+
+        EstadisticaConsultaResponse r = servicioA("2026-10-15T12:00:00Z").calcular(null, null, " especialidad ");
+
+        assertEquals("ESPECIALIDAD", r.agruparPor());
+        assertEquals(filas, r.items());
+        assertEquals(10, r.totalConsultas());
+        assertEquals(4L, r.estados().get("AGENDADA"));
+        verify(repository).contarPorEstado(desde, hasta, hoy);
+    }
+
+    @Test
+    void sinAgruparPorNoSePideElDesgloseALaBase() {
+        when(repository.contarPorEstado(
+                LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-31"), LocalDate.parse("2026-10-15")))
+                .thenReturn(Map.of());
+
+        servicioA("2026-10-15T12:00:00Z").calcular(null, null, null);
+
+        verify(repository, org.mockito.Mockito.never()).contarPorGrupo(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void sinAgruparPorElJsonNoTraeAgruparPorNiItemsYConservaElNullDelPorcentaje() throws Exception {
+        EstadisticaConsultaResponse r = armar(Map.of());
+        String json = new tools.jackson.databind.ObjectMapper().writeValueAsString(r);
+
+        assertFalse(json.contains("agruparPor"));
+        assertFalse(json.contains("items"));
+        assertTrue(json.contains("\"porcentajeCancelacion\":null"));
+        assertEquals("{\"desde\":\"2026-03-01\",\"hasta\":\"2026-03-31\",\"estados\":{\"AGENDADA\":0,\"ATENDIDA\":0,"
+                + "\"CANCELADA_SOCIO\":0,\"CANCELADA_INSTITUCION\":0,\"NO_ASISTIO\":0,\"NO_ATENDIDA\":0,"
+                + "\"NO_SE_PRESENTO\":0},\"totalConsultas\":0,\"canceladasPorSocio\":0,"
+                + "\"porcentajeCancelacion\":null,\"porcentajeCancelacionTexto\":\"Sin datos\"}", json);
+    }
+
+    @Test
+    void conAgruparPorElJsonTraeLosItemsConLosCamposQueNoAplicanEnNull() throws Exception {
+        EstadisticaConsultaResponse r = armar(Map.of("AGENDADA", 3L))
+                .conDesglose("ESPECIALIDAD", List.of(item(3L, "Cardiologia", 3, 0)));
+        String json = new tools.jackson.databind.ObjectMapper().writeValueAsString(r);
+
+        assertTrue(json.contains("\"agruparPor\":\"ESPECIALIDAD\""));
+        assertTrue(json.contains("\"items\":[{\"id\":3,\"nombre\":\"Cardiologia\",\"apellido\":null,"
+                + "\"ubicacion\":null,\"fecha\":null,\"estados\":{\"AGENDADA\":3,\"ATENDIDA\":0,"
+                + "\"CANCELADA_SOCIO\":0,\"CANCELADA_INSTITUCION\":0,\"NO_ASISTIO\":0,\"NO_ATENDIDA\":0,"
+                + "\"NO_SE_PRESENTO\":0},\"total\":3}]"));
+        assertTrue(json.endsWith("}]}"));
+    }
+
+    @Test
+    void laValidacionDeAgruparPorVaAntesQueLaDeLasFechasDeLaBase() {
+        EstadisticaConsultaService servicio = servicioA("2026-10-15T12:00:00Z");
+
+        assertThrows(ApiException.class, () -> servicio.calcular("2026-03-01", "2026-03-31", "otro"));
+        verifyNoInteractions(repository);
     }
 
     @Test

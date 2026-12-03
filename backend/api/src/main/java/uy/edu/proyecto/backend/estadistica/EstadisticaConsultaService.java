@@ -34,13 +34,24 @@ public class EstadisticaConsultaService {
         this.clock = clock;
     }
 
-    @Transactional(readOnly = true)
     public EstadisticaConsultaResponse calcular(String desdeSolicitado, String hastaSolicitado) {
+        return calcular(desdeSolicitado, hastaSolicitado, null);
+    }
+
+    @Transactional(readOnly = true)
+    public EstadisticaConsultaResponse calcular(
+            String desdeSolicitado, String hastaSolicitado, String agruparPor) {
+        AgrupacionConsulta agrupacion = AgrupacionConsulta.interpretar(agruparPor);
         PeriodoEstadistico periodo = PeriodoEstadistico.resolver(
                 desdeSolicitado, hastaSolicitado, clock);
-        Map<String, Long> contados = repository.contarPorEstado(
-                periodo.desde(), periodo.hasta(), LocalDate.now(clock));
-        return armar(periodo, contados);
+        LocalDate hoy = LocalDate.now(clock);
+        Map<String, Long> contados = repository.contarPorEstado(periodo.desde(), periodo.hasta(), hoy);
+        EstadisticaConsultaResponse respuesta = armar(periodo, contados);
+        if (agrupacion == null) {
+            return respuesta;
+        }
+        return respuesta.conDesglose(agrupacion.name(),
+                repository.contarPorGrupo(periodo.desde(), periodo.hasta(), hoy, agrupacion));
     }
 
     // canceladasSocio / total * 100; total cero => "Sin datos"; con total y sin canceladas => "0 %".

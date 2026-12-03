@@ -62,7 +62,7 @@ Tests PG = clases `*IT` contra PostgreSQL 17 (`e2e.yml`).
 | 35 | Consulta de usuarios | `GET /api/usuarios` (ADMIN) | UsuarioServiceTest | **PadronUsuariosIT 9** | UsersScreen, `api_user_repository_test` (contrato `q`, `orden`, `sentido`, `page`, `size`) | COMPLETO | COMPLETO (E2E visual no ejecutado) | **COMPLETO** |
 | 39 | Estadísticas por especialidad | `GET /api/estadisticas/especialidades` (ADMIN) | EstadisticaEspecialidad{Service,Repository}Test, EstadisticaSeguridadTest | EstadisticaEspecialidadIT | demo estática | COMPLETO | AUSENTE | **PARCIAL** |
 | 40 | Estadísticas por turno | `GET /api/estadisticas/turnos` (ADMIN) | EstadisticaTurno{Service,Repository}Test, EstadisticaSeguridadTest | EstadisticaTurnoIT 9, **EstadisticaTurnoHistoricoIT 12** | — | COMPLETO (interpretación histórica) | AUSENTE | **PARCIAL** (solo backend) |
-| 41 | Estadísticas de consultas | `GET /api/estadisticas/consultas` (ADMIN) | EstadisticaConsulta{Service,Repository}Test, EstadisticaSeguridadTest | EstadisticaConsultaIT | — | COMPLETO | AUSENTE | **PARCIAL** |
+| 41 | Estadísticas de consultas | `GET /api/estadisticas/consultas` (ADMIN) | EstadisticaConsulta{Service,Repository}Test, EstadisticaSeguridadTest; desglose `agruparPor`: EstadoEfectivoSqlTest, AgrupacionConsultaTest, EstadisticaConsultaAgrupadaRepositoryTest, EstadisticaConsultaAgrupadaPostgresTest (solo con DB_URL) | EstadisticaConsultaIT (+11 del desglose, solo en CI) | — | COMPLETO | AUSENTE | **PARCIAL** |
 
 Recuento (Estado global = backend + frontend): COMPLETO 11 (RF-01, 02, 08, 09, 13, 17, 21, 29, 31,
 33, 35); PARCIAL 11, todos por frontend ausente (RF-11 también por filtros del histórico).

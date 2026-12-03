@@ -1330,7 +1330,7 @@ Las IT solo corren en `e2e.yml` (PostgreSQL 17 efímero en GitHub Actions). Esta
 
 Mismo paquete `estadistica`: `EstadisticaController` (`GET /api/estadisticas/consultas`) → `EstadisticaConsultaService` → `EstadisticaConsultaRepository` → PostgreSQL. Reutiliza `PeriodoEstadistico` (mes en curso, validación `400 VALIDACION`, zona `America/Montevideo`) y la regla `GET /api/estadisticas/**` solo `ADMINISTRADOR`. No se tocó el esquema ni la autenticación.
 
-`GET /api/estadisticas/consultas?desde=YYYY-MM-DD&hasta=YYYY-MM-DD` (ambos opcionales, inclusivos).
+`GET /api/estadisticas/consultas?desde=YYYY-MM-DD&hasta=YYYY-MM-DD&agruparPor=ESPECIALIDAD|MEDICO|CONSULTORIO|FECHA` (todos opcionales; las fechas son inclusivas). Con `agruparPor` la respuesta agrega `agruparPor` e `items[]` (un item por grupo, con los siete estados y su total; ver `AgrupacionConsulta` y `EstadisticaConsultaRepository.contarPorGrupo`); sin él es la de siempre. El estado efectivo está en una sola constante, `EstadoEfectivoSql.CASE_ESTADO_EFECTIVO`, que usan las dos consultas de este endpoint.
 
 Respuesta:
 
@@ -1394,6 +1394,8 @@ Invoke-RestMethod -Uri "$base/api/estadisticas/consultas" -Headers $h   # mes en
 curl.exe -i -H "Authorization: Bearer $token" "$base/api/estadisticas/consultas?desde=2026-03-01&hasta=2026-03-31"
 curl.exe -i "$base/api/estadisticas/consultas"                                  # 401
 curl.exe -i -H "Authorization: Bearer $token" "$base/api/estadisticas/consultas?desde=2026-03-31&hasta=2026-03-01"  # 400 VALIDACION
+curl.exe -s -H "Authorization: Bearer $token" "$base/api/estadisticas/consultas?desde=2026-03-01&hasta=2026-03-31&agruparPor=MEDICO"  # con items[] por médico
+curl.exe -i -H "Authorization: Bearer $token" "$base/api/estadisticas/consultas?agruparPor=otro"  # 400 VALIDACION
 ```
 
 `$token` es el access token de un administrador ficticio de una base descartable. Para contrastar con SQL: `SELECT count(*) FROM consulta c JOIN numero n ON n.id_numero = c.id_numero JOIN turno t ON t.id_turno = n.id_turno WHERE t.fecha BETWEEN '2026-03-01' AND '2026-03-31';` debe igualar `totalConsultas`.
