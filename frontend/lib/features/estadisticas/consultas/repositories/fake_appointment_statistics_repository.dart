@@ -27,6 +27,7 @@ class FakeAppointmentStatisticsRepository
   Future<AppointmentStatistics> statistics({
     DateTime? from,
     DateTime? to,
+    AppointmentGrouping? grouping,
   }) async {
     await Future<void>.delayed(latency);
     final now = UruguayTime.toUruguay(_clock());

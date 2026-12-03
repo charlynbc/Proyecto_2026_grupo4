@@ -87,8 +87,9 @@ class _Appointments with _Recorder implements AppointmentStatisticsRepository {
   Future<AppointmentStatistics> statistics({
     DateTime? from,
     DateTime? to,
+    AppointmentGrouping? grouping,
   }) async {
-    final p = await answer(from, to);
+    final p = await answer(from, to, grouping);
     return AppointmentStatistics(
       from: p.from,
       to: p.to,

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:agenda_medica/core/network/api_exception.dart';
+import 'package:agenda_medica/features/estadisticas/consultas/models/appointment_statistics.dart';
 import 'package:agenda_medica/features/estadisticas/consultas/repositories/api_appointment_statistics_repository.dart';
 import 'package:agenda_medica/features/estadisticas/consultas/repositories/appointment_statistics_repository.dart';
 import 'package:dio/dio.dart';
@@ -77,6 +78,89 @@ void main() {
     expect(result.total, 200);
     expect(result.percentageText, '10 %');
     expect(result.counts['ATENDIDA'], 110);
+  });
+
+  group('agruparPor', () {
+    test('sin agrupar no manda la clave', () async {
+      final (repository, adapter) = _repository(200, contractBody());
+
+      await repository.statistics(
+        from: DateTime.utc(2026, 10, 5),
+        to: DateTime.utc(2026, 10, 20),
+      );
+
+      expect(adapter.last!.queryParameters.containsKey('agruparPor'), isFalse);
+    });
+
+    test('cada agrupación manda su valor exacto en mayúsculas', () async {
+      final expected = {
+        AppointmentGrouping.specialty: 'ESPECIALIDAD',
+        AppointmentGrouping.doctor: 'MEDICO',
+        AppointmentGrouping.clinic: 'CONSULTORIO',
+        AppointmentGrouping.date: 'FECHA',
+      };
+      for (final entry in expected.entries) {
+        final (repository, adapter) = _repository(
+          200,
+          groupedBody(entry.value, []),
+        );
+
+        await repository.statistics(grouping: entry.key);
+
+        expect(adapter.last!.queryParameters, {'agruparPor': entry.value});
+      }
+    });
+
+    test('con fechas y agrupación manda desde, hasta y agruparPor', () async {
+      final (repository, adapter) = _repository(
+        200,
+        groupedBody('MEDICO', [
+          groupItemBody(id: 9, name: 'Carla', lastName: 'Méndez'),
+        ]),
+      );
+
+      final result = await repository.statistics(
+        from: DateTime.utc(2026, 10, 5),
+        to: DateTime.utc(2026, 10, 20),
+        grouping: AppointmentGrouping.doctor,
+      );
+
+      expect(adapter.last!.queryParameters, {
+        'desde': '2026-10-05',
+        'hasta': '2026-10-20',
+        'agruparPor': 'MEDICO',
+      });
+      expect(result.groupedBy, AppointmentGrouping.doctor);
+      expect(result.groups!.single.lastName, 'Méndez');
+    });
+
+    test('un 400 VALIDACION con agrupación sigue siendo validation', () async {
+      final (repository, _) = _repository(400, {
+        'code': 'VALIDACION',
+        'message':
+            'agruparPor debe ser ESPECIALIDAD, MEDICO, CONSULTORIO o '
+            'FECHA',
+      });
+
+      await expectLater(
+        repository.statistics(grouping: AppointmentGrouping.date),
+        throwsA(_failure(AppointmentStatisticsFailure.validation)),
+      );
+    });
+
+    test('un item mal formado da el error genérico', () async {
+      final item = groupItemBody(id: 3, name: 'Cardiologia');
+      (item['estados'] as Map<String, dynamic>).remove('NO_SE_PRESENTO');
+      final (repository, _) = _repository(
+        200,
+        groupedBody('ESPECIALIDAD', [item]),
+      );
+
+      await expectLater(
+        repository.statistics(grouping: AppointmentGrouping.specialty),
+        throwsA(_generic()),
+      );
+    });
   });
 
   test('con las dos fechas manda desde y hasta como YYYY-MM-DD', () async {
