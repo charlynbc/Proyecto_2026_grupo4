@@ -105,15 +105,15 @@ public class UsuarioCsvValidador {
                 error = "Falta un campo obligatorio (ci, nombre, apellido,"
                         + " fecha_nacimiento, correo, telefono_1, rol)";
             } else if (CiUruguaya.normalizarValida(ciTexto).isEmpty()) {
-                error = "La CI no es valida";
+                error = "La cédula no es válida";
             } else if (nombre.length() > 100 || apellido.length() > 100
                     || correo.length() > 254 || telefono1.length() > 30
                     || telefono2.length() > 30) {
                 error = "Un campo supera la longitud permitida";
             } else if (!CORREO.matcher(correo).matches()) {
-                error = "El correo no tiene un formato valido";
+                error = "El correo no tiene un formato válido";
             } else if (!ROLES.contains(rol)) {
-                error = "El rol indicado no es valido";
+                error = "El rol indicado no es válido";
             } else {
                 ci = CiUruguaya.normalizarValida(ciTexto).orElseThrow();
                 try {
@@ -126,9 +126,9 @@ public class UsuarioCsvValidador {
             if (error == null) {
                 especialidades = parsearEspecialidades(especialidadesTexto);
                 if (rol.equals("MEDICO") && especialidades.isEmpty()) {
-                    error = "Un medico requiere al menos una especialidad";
+                    error = "Un médico requiere al menos una especialidad";
                 } else if (!rol.equals("MEDICO") && !especialidades.isEmpty()) {
-                    error = "Las especialidades solo corresponden a medicos";
+                    error = "Las especialidades solo corresponden a médicos";
                 } else if (tieneRepetidas(especialidades)) {
                     error = "No se permiten especialidades repetidas";
                 }
@@ -141,7 +141,7 @@ public class UsuarioCsvValidador {
                         fila.numero()
                 );
                 if (primeraFila != null) {
-                    error = "Fila repetida (misma CI y rol)."
+                    error = "Fila repetida (misma cédula y rol)."
                             + " Primera aparición válida en fila "
                             + primeraFila;
                 }

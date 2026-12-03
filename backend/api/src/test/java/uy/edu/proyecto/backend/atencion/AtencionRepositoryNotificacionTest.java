@@ -16,12 +16,15 @@ import static org.mockito.Mockito.when;
 class AtencionRepositoryNotificacionTest {
 
     @Test
-    void elAvisoDeHistoriaGuardaSuIdYNoLlevaDatosClinicos() {
+    void elAvisoDeHistoriaGuardaSuIdYElContenidoRecibido() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class)))
                 .thenReturn(7002L);
 
-        Long id = new AtencionRepository(jdbc).crearNotificacionHistoriaActualizada(9001L);
+        Long id = new AtencionRepository(jdbc).crearNotificacionHistoriaActualizada(
+                9001L,
+                "Se agregó a tu historia clínica la consulta de Cardiología del 03/11/2026"
+                        + " con Marta Rodríguez.");
 
         assertEquals(7002L, id);
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
@@ -29,7 +32,8 @@ class AtencionRepositoryNotificacionTest {
                 sql.capture(),
                 eq(Long.class),
                 eq(9001L),
-                eq("Tu historia clínica fue actualizada.")
+                eq("Se agregó a tu historia clínica la consulta de Cardiología del 03/11/2026"
+                        + " con Marta Rodríguez.")
         );
         assertTrue(sql.getValue().contains("'HISTORIA_ACTUALIZADA'"));
         assertTrue(sql.getValue().contains("RETURNING id_notificacion"));

@@ -9,6 +9,7 @@ import '../models/announcement_draft.dart';
 import '../models/announcement_edit.dart';
 import '../models/announcement_page.dart';
 import 'announcements_repository.dart';
+import 'fake_cover_images.dart';
 
 /// Una novedad de los datos de prueba, con su vigencia y su posición en el
 /// carrusel (`null` si el administrador no la eligió).
@@ -84,6 +85,53 @@ class FakeAnnouncementsRepository implements AnnouncementsRepository {
   }
 
   static final List<FakeAnnouncementEntry> _defaultSeed = [
+    // Dos novedades con imagen que carga sin red, para ver en pantalla qué
+    // archivo se pide: la 4 tiene miniatura azul y original naranja (en el
+    // teléfono y en la Cartelera se ve azul; en el carrusel ancho, naranja); la
+    // 5 solo tiene el original verde, que se ve igual en todos lados.
+    FakeAnnouncementEntry(
+      detail: AnnouncementDetail(
+        id: 4,
+        title: 'Remodelación de la sala de espera',
+        summary:
+            'Novedad de ejemplo con miniatura: azul en el teléfono y en la '
+            'Cartelera, naranja en el carrusel ancho.',
+        text:
+            '**Con miniatura.** La imagen chica es azul y la grande es '
+            'naranja, así se ve cuál se descargó.',
+        publishedAt: DateTime.utc(2026, 11, 5),
+        images: [
+          AnnouncementImage(
+            id: 4,
+            order: 0,
+            url: solidColorPngDataUrl(255, 140, 0),
+            thumbnailUrl: solidColorPngDataUrl(0, 90, 200),
+          ),
+        ],
+      ),
+      position: 2,
+    ),
+    FakeAnnouncementEntry(
+      detail: AnnouncementDetail(
+        id: 5,
+        title: 'Nuevo horario de atención',
+        summary:
+            'Novedad de ejemplo sin miniatura: la imagen verde se ve igual '
+            'en todos lados.',
+        text:
+            '**Sin miniatura.** Solo tiene la imagen original, que es verde, '
+            'y se usa siempre.',
+        publishedAt: DateTime.utc(2026, 11, 4),
+        images: [
+          AnnouncementImage(
+            id: 5,
+            order: 0,
+            url: solidColorPngDataUrl(40, 170, 70),
+          ),
+        ],
+      ),
+      position: 3,
+    ),
     FakeAnnouncementEntry(
       detail: AnnouncementDetail(
         id: 1,

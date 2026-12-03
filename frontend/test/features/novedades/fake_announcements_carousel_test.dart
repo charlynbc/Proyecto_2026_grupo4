@@ -117,14 +117,12 @@ void main() {
     expect(items[1].coverImageId, isNull);
   });
 
-  test(
-    'sin datos propios trae la novedad de ejemplo en la posición 1',
-    () async {
-      final repo = FakeAnnouncementsRepository(now: () => _now);
+  test('sin datos propios trae las tres novedades de ejemplo, en las '
+      'posiciones 1, 2 y 3', () async {
+    final repo = FakeAnnouncementsRepository(now: () => _now);
 
-      expect(await _ids(repo), [1]);
-    },
-  );
+    expect(await _ids(repo), [1, 4, 5]);
+  });
 
   test('lo publicado no entra al carrusel porque no tiene posición', () async {
     final repo = FakeAnnouncementsRepository(now: () => _now);
@@ -136,7 +134,7 @@ void main() {
       ),
     );
 
-    expect(await _ids(repo), [1]);
+    expect(await _ids(repo), [1, 4, 5]);
     final page = await repo.list();
     expect(page.items.first.title, 'Nueva');
   });

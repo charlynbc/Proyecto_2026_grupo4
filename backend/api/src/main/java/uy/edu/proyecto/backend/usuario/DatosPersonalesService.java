@@ -86,7 +86,7 @@ public class DatosPersonalesService {
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.UNAUTHORIZED,
                         "NO_AUTENTICADO",
-                        "La sesion no es valida"
+                        "La sesión no es válida"
                 ));
 
         String direccion = request.direccion() != null

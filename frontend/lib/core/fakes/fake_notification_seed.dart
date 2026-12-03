@@ -119,8 +119,8 @@ String _content(String type, Appointment? appointment) {
       'Tu consulta de $specialty del $date fue cancelada a tu solicitud. '
           '$detail',
     _ =>
-      'Tu historia clínica fue actualizada tras tu consulta de $specialty '
-          'del $date. $detail',
+      'Se agregó a tu historia clínica la consulta de $specialty del $date '
+          'con ${appointment.doctor.fullName}.',
   };
 }
 

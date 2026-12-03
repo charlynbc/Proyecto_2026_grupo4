@@ -903,6 +903,8 @@ void main() {
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
       expect(locationOf(container), kSpecialtiesPath);
+      // Al volver el listado pide de nuevo: el pedido del Fake deja un timer.
+      await unmountApp(tester);
     });
 
     testWidgets('corregir con un id que no es un número muestra que no se '

@@ -1,6 +1,10 @@
 import 'package:agenda_medica/features/auth/models/access_type.dart';
+import 'package:agenda_medica/features/auth/models/activation_contact.dart';
+import 'package:agenda_medica/features/auth/providers/first_login_link_check_provider.dart';
+import 'package:agenda_medica/features/auth/providers/first_login_link_repository_provider.dart';
 import 'package:agenda_medica/features/auth/repositories/auth_repository.dart';
 import 'package:agenda_medica/features/auth/repositories/fake_first_login_repository.dart';
+import 'package:agenda_medica/features/auth/repositories/first_login_link_repository.dart';
 import 'package:agenda_medica/features/auth/repositories/first_login_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,15 +43,61 @@ void _expectInvalidActivationNotice() {
   );
 }
 
+/// El validador de enlace con el que se abre la pantalla: rechaza los mismos
+/// tokens que el falso y devuelve [contact] (por defecto nada, como un
+/// servidor que responde 200 sin cuerpo).
+class _LinkStub implements FirstLoginLinkRepository {
+  _LinkStub(this.contact);
+
+  final ActivationContact? contact;
+
+  @override
+  Future<ActivationContact?> validateLink({required String token}) async {
+    if (token == FakeFirstLoginRepository.expiredToken ||
+        token == FakeFirstLoginRepository.usedToken ||
+        token.isEmpty) {
+      throw const InvalidActivationLinkException();
+    }
+    return contact;
+  }
+}
+
+const _savedContact = ActivationContact(
+  phone1: '099111222',
+  phone2: '098333444',
+  address: 'Av. Italia 1234',
+);
+
 Finder get _fields => find.byType(TextFormField);
+
+/// El texto que tiene el campo número [index] (0 dirección, 1 teléfono 1, 2
+/// teléfono 2).
+String _textOf(WidgetTester tester, int index) => tester
+    .widget<EditableText>(
+      find.descendant(
+        of: _fields.at(index),
+        matching: find.byType(EditableText),
+      ),
+    )
+    .controller
+    .text;
 Finder get _activate => find.widgetWithText(FilledButton, 'Activar cuenta');
 
 Future<ProviderContainer> _openActivation(
   WidgetTester tester, {
   RecordingFirstLoginRepository? repo,
   String token = 'abc123',
+  ActivationContact? contact,
 }) async {
-  final container = await pumpApp(tester, firstLogin: repo);
+  final container = await pumpApp(
+    tester,
+    firstLogin: repo,
+    overrides: [
+      firstLoginLinkRepositoryProvider.overrideWith(
+        (ref) async => _LinkStub(contact),
+      ),
+    ],
+  );
   await goTo(tester, container, '/primer-ingreso?token=$token');
   return container;
 }
@@ -286,7 +336,126 @@ void main() {
     });
   });
 
+  group('datos precargados', () {
+    testWidgets('los tres campos vienen completos y se pueden editar', (
+      tester,
+    ) async {
+      final repo = RecordingFirstLoginRepository();
+      await _openActivation(tester, repo: repo, contact: _savedContact);
+
+      expect(_textOf(tester, 0), 'Av. Italia 1234');
+      expect(_textOf(tester, 1), '099111222');
+      expect(_textOf(tester, 2), '098333444');
+
+      await tester.enterText(_fields.at(0), 'Calle Nueva 55');
+      await tester.enterText(_fields.at(3), 'claveSegura1');
+      await tester.enterText(_fields.at(4), 'claveSegura1');
+      await tester.tap(_activate);
+      await tester.pumpAndSettle();
+
+      expect(repo.activations, [
+        {
+          'token': 'abc123',
+          'address': 'Calle Nueva 55',
+          'phone1': '099111222',
+          'phone2': '098333444',
+          'password': 'claveSegura1',
+        },
+      ]);
+    });
+
+    testWidgets('sin datos (servidor viejo) el formulario queda vacío', (
+      tester,
+    ) async {
+      await _openActivation(tester);
+
+      expect(_textOf(tester, 0), isEmpty);
+      expect(_textOf(tester, 1), isEmpty);
+      expect(_textOf(tester, 2), isEmpty);
+    });
+
+    testWidgets('con teléfono 2 y dirección nulos solo viene el teléfono 1', (
+      tester,
+    ) async {
+      await _openActivation(
+        tester,
+        contact: const ActivationContact(
+          phone1: '099111222',
+          phone2: null,
+          address: null,
+        ),
+      );
+
+      expect(_textOf(tester, 0), isEmpty);
+      expect(_textOf(tester, 1), '099111222');
+      expect(_textOf(tester, 2), isEmpty);
+    });
+
+    testWidgets('con los campos precargados siguen las mismas validaciones', (
+      tester,
+    ) async {
+      final repo = RecordingFirstLoginRepository();
+      await _openActivation(tester, repo: repo, contact: _savedContact);
+
+      await tester.enterText(_fields.at(0), '   ');
+      await tester.enterText(_fields.at(1), '');
+      await tester.tap(_activate);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ingresá tu dirección.'), findsOneWidget);
+      expect(find.text('Ingresá un teléfono.'), findsOneWidget);
+      expect(find.text('Elegí una contraseña.'), findsOneWidget);
+      expect(repo.activations, isEmpty);
+    });
+
+    testWidgets('si vacía el teléfono 2 precargado, activar lo manda null', (
+      tester,
+    ) async {
+      final repo = RecordingFirstLoginRepository();
+      await _openActivation(tester, repo: repo, contact: _savedContact);
+
+      await tester.enterText(_fields.at(2), '');
+      // Tocar el botón sin contraseña reconstruye la pantalla: el teléfono 2
+      // vaciado no se vuelve a llenar.
+      await tester.tap(_activate);
+      await tester.pumpAndSettle();
+      expect(_textOf(tester, 2), isEmpty);
+
+      await tester.enterText(_fields.at(3), 'claveSegura1');
+      await tester.enterText(_fields.at(4), 'claveSegura1');
+      await tester.tap(_activate);
+      await tester.pumpAndSettle();
+
+      expect(repo.activations.single['phone2'], isNull);
+      expect(repo.activations.single['phone1'], '099111222');
+      expect(repo.activations.single['address'], 'Av. Italia 1234');
+    });
+
+    testWidgets('una nueva validación del enlace no pisa lo ya escrito', (
+      tester,
+    ) async {
+      final container = await _openActivation(tester, contact: _savedContact);
+      await tester.enterText(_fields.at(0), 'Mi dirección nueva');
+      await tester.enterText(_fields.at(1), '091555666');
+
+      container.invalidate(firstLoginLinkCheckProvider('abc123'));
+      await tester.pumpAndSettle();
+
+      expect(_textOf(tester, 0), 'Mi dirección nueva');
+      expect(_textOf(tester, 1), '091555666');
+      expect(_textOf(tester, 2), '098333444');
+    });
+  });
+
   group('pedir el enlace', () {
+    test('el aviso de pedido enviado está en voseo y con tildes', () {
+      expect(
+        kFirstLoginRequestedMessage,
+        'Si tu cédula está registrada, te enviamos un correo electrónico con '
+        'las instrucciones.',
+      );
+    });
+
     testWidgets('muestra siempre el mismo mensaje y envía cédula y acceso', (
       tester,
     ) async {

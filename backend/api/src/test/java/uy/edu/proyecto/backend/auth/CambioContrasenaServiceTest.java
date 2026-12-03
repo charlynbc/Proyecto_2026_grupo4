@@ -87,6 +87,7 @@ class CambioContrasenaServiceTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
         assertEquals("CONTRASENA_ACTUAL_INCORRECTA", error.getCode());
+        assertEquals("La contraseña actual no es correcta", error.getMessage());
         verify(cuentaRepository, never()).actualizarContrasena(eq(42L), anyString());
         verify(sesionRepository, never()).revocarOtrasSesiones(eq(42L), anyString());
     }

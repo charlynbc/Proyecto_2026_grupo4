@@ -32,7 +32,8 @@ class ShiftStatisticsTab extends ConsumerStatefulWidget {
   ConsumerState<ShiftStatisticsTab> createState() => _ShiftStatisticsTabState();
 }
 
-class _ShiftStatisticsTabState extends ConsumerState<ShiftStatisticsTab> {
+class _ShiftStatisticsTabState extends ConsumerState<ShiftStatisticsTab>
+    with AutomaticKeepAliveClientMixin<ShiftStatisticsTab> {
   final _fromController = TextEditingController();
   final _toController = TextEditingController();
 
@@ -119,8 +120,14 @@ class _ShiftStatisticsTabState extends ConsumerState<ShiftStatisticsTab> {
     _fetch(from, to);
   }
 
+  /// Se conserva el State al cambiar de pestaña: no se pierden el período ni
+  /// los filtros, y no se vuelve a pedir al servidor.
+  @override
+  bool get wantKeepAlive => true;
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final result = _result;
     return CenteredContent(
       maxWidth: 1000,

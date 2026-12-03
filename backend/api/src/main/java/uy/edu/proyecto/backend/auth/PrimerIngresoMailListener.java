@@ -34,9 +34,9 @@ public class PrimerIngresoMailListener {
     public void enviarEnlace(PrimerIngresoLinkSolicitado event) {
         CorreoMensaje mensaje = new CorreoMensaje(
                 event.correo(),
-                "Activacion de cuenta",
+                "Activación de cuenta",
                 "Hola " + event.nombre() + ":\n\n"
-                        + "Para completar tu primer ingreso, abre este enlace:\n\n"
+                        + "Para completar tu primer ingreso, abrí este enlace:\n\n"
                         + activationUrl + "?token=" + event.token()
                         + "\n\nEl enlace vence en " + event.validezHoras()
                         + " horas y solo puede usarse una vez."

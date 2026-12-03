@@ -56,7 +56,8 @@ class AtencionVigenciaParametrizadaTest {
         lenient().when(repository.bloquearSocio(SOCIO_ID)).thenReturn(true);
         lenient().when(repository.bloquearConsulta(MEDICO_ID, CONSULTA_ID))
                 .thenReturn(Optional.of(new ConsultaResultado(
-                        CONSULTA_ID, SOCIO_ID, "AGENDADA", HOY, "34567894", "23456789")));
+                        CONSULTA_ID, SOCIO_ID, "AGENDADA", HOY, "34567894", "23456789",
+                        "Cardiología", "Marta", "Rodríguez")));
         lenient().when(repository.existeAvisoLlegada(SOCIO_ID, HOY)).thenReturn(true);
         lenient().when(repository.buscarEspecialidad(4L)).thenReturn(Optional.of(DESTINO));
         lenient().when(repository.tienePaseVigenteOConsultaAgendada(

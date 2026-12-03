@@ -9,7 +9,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import uy.edu.proyecto.backend.especialidad.Especialidad;
-import uy.edu.proyecto.backend.notificacion.NotificacionTextos;
 
 @Repository
 public class AtencionRepository {
@@ -60,7 +59,10 @@ public class AtencionRepository {
                 SELECT consulta.id_consulta, consulta.id_socio,
                        consulta.estado, t.fecha,
                        socio.ci AS socio_ci,
-                       medico_persona.ci AS medico_ci
+                       medico_persona.ci AS medico_ci,
+                       medico_persona.nombre AS medico_nombre,
+                       medico_persona.apellido AS medico_apellido,
+                       especialidad.nombre AS especialidad_nombre
                 FROM public.consulta consulta
                 JOIN public.cuenta socio
                   ON socio.id_cuenta = consulta.id_socio
@@ -72,6 +74,8 @@ public class AtencionRepository {
                   ON medico.id_cuenta = ts.id_medico
                 JOIN public.persona medico_persona
                   ON medico_persona.ci = medico.ci
+                JOIN public.especialidad especialidad
+                  ON especialidad.id_especialidad = ts.id_especialidad
                 WHERE ts.id_medico = ? AND consulta.id_consulta = ?
                 FOR UPDATE OF consulta
                 """,
@@ -81,7 +85,10 @@ public class AtencionRepository {
                         rs.getString("estado"),
                         rs.getObject("fecha", LocalDate.class),
                         rs.getString("socio_ci"),
-                        rs.getString("medico_ci")
+                        rs.getString("medico_ci"),
+                        rs.getString("especialidad_nombre"),
+                        rs.getString("medico_nombre"),
+                        rs.getString("medico_apellido")
                 ),
                 medicoId,
                 consultaId
@@ -265,7 +272,7 @@ public class AtencionRepository {
         ) == 1;
     }
 
-    public Long crearNotificacionHistoriaActualizada(Long consultaId) {
+    public Long crearNotificacionHistoriaActualizada(Long consultaId, String contenido) {
         return jdbcTemplate.queryForObject(
                 """
                 INSERT INTO public.notificacion (id_consulta, tipo, contenido)
@@ -274,7 +281,7 @@ public class AtencionRepository {
                 """,
                 Long.class,
                 consultaId,
-                NotificacionTextos.CUERPO_HISTORIA_ACTUALIZADA
+                contenido
         );
     }
 
@@ -284,7 +291,10 @@ public class AtencionRepository {
             String estado,
             LocalDate fecha,
             String ciSocio,
-            String ciMedico
+            String ciMedico,
+            String especialidad,
+            String medicoNombre,
+            String medicoApellido
     ) {
     }
 }

@@ -66,13 +66,13 @@ void main() {
       final preview = await repository.preview(userImportFile());
 
       expect(_errors(preview.errors), {
-        4: 'La CI no es valida',
-        5: 'La CI ya tiene una cuenta de socio',
-        7: 'La CI ya tiene una cuenta de empleado habilitada',
-        8: 'La CI ya esta registrada con otros datos personales',
+        4: 'La cédula no es válida',
+        5: 'La cédula ya tiene una cuenta de socio',
+        7: 'La cédula ya tiene una cuenta de empleado habilitada',
+        8: 'La cédula ya está registrada con otros datos personales',
         9: 'Especialidad desconocida: Oncología',
-        10: 'El correo no tiene un formato valido',
-        11: 'Fila repetida (misma CI y rol). Primera aparición válida en fila 2',
+        10: 'El correo no tiene un formato válido',
+        11: 'Fila repetida (misma cédula y rol). Primera aparición válida en fila 2',
         12: 'fecha_nacimiento debe tener formato aaaa-mm-dd',
       });
     });
@@ -117,13 +117,13 @@ void main() {
         expect(result.imported, 3);
         expect(result.rejected, 8);
         expect(_errors(result.errors), {
-          4: 'La CI no es valida',
+          4: 'La cédula no es válida',
           5: 'Esa cédula ya tiene una cuenta de socio.',
           7: _staffDuplicate,
           8: _mismatch,
           9: 'Especialidad desconocida: Oncología',
-          10: 'El correo no tiene un formato valido',
-          11: 'Fila repetida (misma CI y rol). Primera aparición válida en fila 2',
+          10: 'El correo no tiene un formato válido',
+          11: 'Fila repetida (misma cédula y rol). Primera aparición válida en fila 2',
           12: 'fecha_nacimiento debe tener formato aaaa-mm-dd',
         });
       },
@@ -249,7 +249,7 @@ void main() {
         ),
       );
 
-      expect(preview.errors.single.error, 'La CI no es valida');
+      expect(preview.errors.single.error, 'La cédula no es válida');
       expect(preview.errors.single.ci, '30000033');
     });
 
@@ -264,7 +264,7 @@ void main() {
         ),
       );
 
-      expect(preview.errors.single.error, 'El rol indicado no es valido');
+      expect(preview.errors.single.error, 'El rol indicado no es válido');
       expect(preview.errors.single.role, 'JEFE');
     });
 
@@ -281,7 +281,7 @@ void main() {
 
       expect(
         preview.errors.single.error,
-        'Un medico requiere al menos una especialidad',
+        'Un médico requiere al menos una especialidad',
       );
     });
 
@@ -298,7 +298,7 @@ void main() {
 
       expect(
         preview.errors.single.error,
-        'Las especialidades solo corresponden a medicos',
+        'Las especialidades solo corresponden a médicos',
       );
     });
 

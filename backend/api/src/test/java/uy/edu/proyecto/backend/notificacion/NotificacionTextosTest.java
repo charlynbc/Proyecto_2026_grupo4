@@ -191,11 +191,45 @@ class NotificacionTextosTest {
     }
 
     @Test
-    void elCuerpoDeHistoriaNoLlevaDatosClinicos() {
+    void elCuerpoDeHistoriaDiceEspecialidadFechaYMedico() {
         assertEquals(
-                "Tu historia clínica fue actualizada.",
-                NotificacionTextos.CUERPO_HISTORIA_ACTUALIZADA
+                "Se agregó a tu historia clínica la consulta de Cardiología "
+                        + "del 03/11/2026 con Marta Rodríguez.",
+                NotificacionTextos.cuerpoHistoriaActualizada(
+                        "Cardiología", "Marta Rodríguez", LocalDate.of(2026, 11, 3))
         );
+    }
+
+    @Test
+    void elCuerpoDeHistoriaSirveConNombresSinTilde() {
+        assertEquals(
+                "Se agregó a tu historia clínica la consulta de Medicina General "
+                        + "del 05/01/2027 con Jorge Pereira.",
+                NotificacionTextos.cuerpoHistoriaActualizada(
+                        "Medicina General", "Jorge Pereira", LocalDate.of(2027, 1, 5))
+        );
+    }
+
+    @Test
+    void elCuerpoDeHistoriaConservaLaEnieDelMedico() {
+        assertEquals(
+                "Se agregó a tu historia clínica la consulta de Pediatría "
+                        + "del 20/10/2026 con Íñigo Muñoz.",
+                NotificacionTextos.cuerpoHistoriaActualizada(
+                        "Pediatría",
+                        NotificacionTextos.medico("Íñigo", "Muñoz"),
+                        LocalDate.of(2026, 10, 20))
+        );
+    }
+
+    @Test
+    void elCuerpoDeHistoriaNoLlevaDatosClinicos() {
+        String cuerpo = NotificacionTextos.cuerpoHistoriaActualizada(
+                "Cardiología", "Marta Rodríguez", LocalDate.of(2026, 11, 3));
+
+        assertEquals(false, cuerpo.toLowerCase().contains("afección"));
+        assertEquals(false, cuerpo.toLowerCase().contains("tratamiento"));
+        assertEquals(false, cuerpo.toLowerCase().contains("observaciones"));
     }
 
     @Test

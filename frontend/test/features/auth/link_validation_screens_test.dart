@@ -35,6 +35,7 @@ class _Flow {
     required this.fieldCount,
     required this.expectNotice,
     required this.screen,
+    required this.link,
   });
 
   final String name;
@@ -45,6 +46,9 @@ class _Flow {
   final int fieldCount;
   final void Function() expectNotice;
   final Widget Function(String token) screen;
+
+  /// El validador de enlace de este flujo.
+  final RecordingLink Function({Object? error}) link;
 
   Finder get fields => find.byType(TextFormField);
   Finder get save => find.widgetWithText(FilledButton, saveLabel);
@@ -76,6 +80,7 @@ final _flows = <_Flow>[
       expect(find.text(_serverMessage), findsOneWidget);
     },
     screen: (token) => PasswordRecoveryCompleteScreen(token: token),
+    link: ({error}) => RecordingRecoveryLink(error: error),
   ),
   _Flow(
     name: 'primer ingreso',
@@ -106,6 +111,7 @@ final _flows = <_Flow>[
       );
     },
     screen: (token) => FirstLoginActivationScreen(token: token),
+    link: ({error}) => RecordingFirstLoginLink(error: error),
   ),
 ];
 
@@ -117,7 +123,7 @@ void main() {
       testWidgets('token válido: consulta una vez y muestra el formulario', (
         tester,
       ) async {
-        final link = RecordingLinkRepository();
+        final link = flow.link();
         final container = await pumpLinkApp(tester, link: link);
 
         await goTo(tester, container, '${flow.path}?token=abc123');
@@ -128,7 +134,7 @@ void main() {
 
       testWidgets('token vencido: muestra el aviso y el botón, sin el '
           'formulario', (tester) async {
-        final link = RecordingLinkRepository(error: flow.invalidError);
+        final link = flow.link(error: flow.invalidError);
         final container = await pumpLinkApp(tester, link: link);
 
         await goTo(tester, container, '${flow.path}?token=vencido');
@@ -140,7 +146,7 @@ void main() {
 
       testWidgets('"Pedir un enlace nuevo" lleva a pedir el enlace de esta '
           'pantalla', (tester) async {
-        final link = RecordingLinkRepository(error: flow.invalidError);
+        final link = flow.link(error: flow.invalidError);
         final container = await pumpLinkApp(tester, link: link);
         await goTo(tester, container, '${flow.path}?token=vencido');
 
@@ -156,7 +162,7 @@ void main() {
       ]) {
         testWidgets('otro resultado ($error) no bloquea: muestra el '
             'formulario', (tester) async {
-          final link = RecordingLinkRepository(error: error);
+          final link = flow.link(error: error);
           final container = await pumpLinkApp(tester, link: link);
 
           await goTo(tester, container, '${flow.path}?token=abc123');
@@ -168,7 +174,7 @@ void main() {
       testWidgets('una reconstrucción de la pantalla no vuelve a validar', (
         tester,
       ) async {
-        final link = RecordingLinkRepository();
+        final link = flow.link();
         final container = await pumpLinkApp(tester, link: link);
         await goTo(tester, container, '${flow.path}?token=abc123');
 
@@ -186,7 +192,7 @@ void main() {
       testWidgets('sin token no valida y muestra el formulario', (
         tester,
       ) async {
-        final link = RecordingLinkRepository(error: flow.invalidError);
+        final link = flow.link(error: flow.invalidError);
 
         await pumpLinkScreen(tester, flow.screen(''), link: link);
         await tester.pumpAndSettle();
@@ -197,7 +203,7 @@ void main() {
 
       testWidgets('mientras responde muestra solo la carga, sin formulario ni '
           'aviso', (tester) async {
-        final link = RecordingLinkRepository()..gate = Completer<void>();
+        final link = flow.link()..gate = Completer<void>();
 
         await pumpLinkScreen(tester, flow.screen('abc123'), link: link);
 
@@ -214,7 +220,7 @@ void main() {
         const size = Size(320, 640);
 
         testWidgets('el aviso de enlace inválido no desborda', (tester) async {
-          final link = RecordingLinkRepository(error: flow.invalidError);
+          final link = flow.link(error: flow.invalidError);
 
           await pumpLinkScreen(
             tester,
@@ -230,7 +236,7 @@ void main() {
         });
 
         testWidgets('la carga no desborda', (tester) async {
-          final link = RecordingLinkRepository()..gate = Completer<void>();
+          final link = flow.link()..gate = Completer<void>();
 
           await pumpLinkScreen(
             tester,

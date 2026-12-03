@@ -1,3 +1,5 @@
+import 'package:agenda_medica/features/agendas/providers/schedules_clock_provider.dart';
+import 'package:agenda_medica/core/utils/uruguay_time.dart';
 import 'package:agenda_medica/core/theme/app_theme.dart';
 import 'package:agenda_medica/features/agenda/models/available_number.dart';
 import 'package:agenda_medica/features/agendas/models/schedule_entry.dart';
@@ -87,6 +89,11 @@ Future<_Cancellation> _pump(
           (ref) async => _Schedules(_entry),
         ),
         schedulesTodayProvider.overrideWithValue(_entry.date),
+        // El reloj de Agendas: al empezar el día de la consulta, antes de que
+        // empiece, para que se ofrezca Cancelar a cualquier hora real.
+        schedulesClockProvider.overrideWithValue(
+          () => UruguayTime.fromUruguay(_entry.date, 0, 0),
+        ),
         staffCancellationRepositoryProvider.overrideWith(
           (ref) async => cancellation,
         ),

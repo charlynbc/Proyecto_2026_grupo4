@@ -129,13 +129,13 @@ public class UsuarioImportacionService {
             var persona = repository.buscarPersona(fila.ci());
             if (persona.isPresent()
                     && !coincideIdentidad(persona.get(), fila)) {
-                error = "La CI ya esta registrada con otros datos personales";
+                error = "La cédula ya está registrada con otros datos personales";
             } else if (fila.rol().equals("SOCIO")
                     && repository.existeCuentaSocio(fila.ci())) {
-                error = "La CI ya tiene una cuenta de socio";
+                error = "La cédula ya tiene una cuenta de socio";
             } else if (!fila.rol().equals("SOCIO")
                     && repository.existeCuentaEmpleadoHabilitada(fila.ci())) {
-                error = "La CI ya tiene una cuenta de empleado habilitada";
+                error = "La cédula ya tiene una cuenta de empleado habilitada";
             }
 
             actualizadas.add(error == null ? fila : rechazar(fila, error));

@@ -260,9 +260,32 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
     if (!_hasFilter) _applied = null;
   }
 
+  /// Si el médico elegido ya no figura en la lista que llegó, vuelve a
+  /// «Todos». Solo esa selección: la especialidad, las fechas y el orden se
+  /// conservan. Sin especialidad ni médico se descarta la búsqueda aplicada.
+  /// Se resuelve al construir y no con `ref.listen`: un listen no deja pausar
+  /// el provider y `refetchWhenVisibleAgain` no se enteraría de que la
+  /// pantalla volvió. Va antes de leer `_query`, en la misma construcción.
+  void _dropVanishedDoctor(AsyncValue<List<DoctorWithSpecialties>> async) {
+    final doctors = async.value;
+    final id = _doctorId;
+    if (id == null || doctors == null) return;
+    // Mientras llega una lista nueva o tras un error, la lista es la anterior.
+    if (async.isLoading || async.hasError) return;
+    if (_doctorById(doctors, id) != null) return;
+    _doctorId = null;
+    _dropSearchWithoutFilter();
+  }
+
   Widget _filters(List<Specialty> specialties, DateTime today) {
     final doctorsAsync = ref.watch(availabilityDoctorsProvider);
     final allDoctors = doctorsAsync.value;
+    // Al volver a verse la pantalla queda la lista anterior mientras llega la
+    // nueva. Tras un error no: con el dato anterior guardado dentro del error,
+    // "Reintentar" no mostraría la carga.
+    final refreshingQuietly = doctorsAsync.hasValue && !doctorsAsync.hasError;
+    final loadingDoctors = doctorsAsync.isLoading && !refreshingQuietly;
+    _dropVanishedDoctor(doctorsAsync);
     final specialtyId = _specialtyId;
     final chosenDoctor = _doctorById(allDoctors, _doctorId);
     // Cada desplegable ofrece solo lo que es compatible con el otro.
@@ -311,11 +334,13 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
             isExpanded: true,
             decoration: InputDecoration(
               labelText: 'Médico',
-              helperText: doctorsAsync.hasError
+              helperText: loadingDoctors
+                  ? 'Cargando médicos'
+                  : doctorsAsync.hasError
                   ? apiMessageOf(doctorsAsync.error!)
                   : (allDoctors == null ? 'Cargando médicos' : null),
               helperMaxLines: 3,
-              helperStyle: doctorsAsync.hasError
+              helperStyle: doctorsAsync.hasError && !loadingDoctors
                   ? TextStyle(color: colorScheme.error)
                   : null,
             ),

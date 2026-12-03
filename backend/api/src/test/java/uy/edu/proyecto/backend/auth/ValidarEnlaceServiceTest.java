@@ -8,6 +8,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ApplicationEventPublisher;
@@ -37,7 +40,8 @@ class ValidarEnlaceServiceTest {
         String token = "token-aleatorio";
         String hash = TokenHash.sha256(token);
         if (primero) {
-            when(primerIngreso.existeEnlaceVigente(hash)).thenReturn(true);
+            when(primerIngreso.buscarContactoDeEnlaceVigente(hash)).thenReturn(Optional.of(
+                    new DatosContactoEnlaceResponse("099111222", "098333444", "Av. Italia 1234")));
         } else {
             when(recuperacion.existeEnlaceVigente(hash)).thenReturn(true);
         }
@@ -45,7 +49,7 @@ class ValidarEnlaceServiceTest {
         validar(primero, new ValidarEnlaceRequest(token));
 
         if (primero) {
-            verify(primerIngreso).existeEnlaceVigente(hash);
+            verify(primerIngreso).buscarContactoDeEnlaceVigente(hash);
         } else {
             verify(recuperacion).existeEnlaceVigente(hash);
         }
@@ -68,6 +72,24 @@ class ValidarEnlaceServiceTest {
         assertEnlaceInvalido(primero, new ValidarEnlaceRequest(""));
         assertEnlaceInvalido(primero, new ValidarEnlaceRequest("   "));
         verifyNoInteractions(primerIngreso, recuperacion, sesiones, encoder, eventos);
+    }
+
+    @Test
+    void soloPrimerIngresoDevuelveDatosYRecuperacionSigueSinDevolverNada() throws Exception {
+        String hash = TokenHash.sha256("token-aleatorio");
+        when(primerIngreso.buscarContactoDeEnlaceVigente(hash)).thenReturn(Optional.of(
+                new DatosContactoEnlaceResponse("099111222", null, null)));
+        when(recuperacion.existeEnlaceVigente(hash)).thenReturn(true);
+
+        DatosContactoEnlaceResponse datos = primerIngresoService.validarEnlace(
+                new ValidarEnlaceRequest("token-aleatorio"));
+        recuperacionService.validarEnlace(new ValidarEnlaceRequest("token-aleatorio"));
+
+        assertEquals("099111222", datos.telefono1());
+        assertEquals(void.class, RecuperacionService.class
+                .getMethod("validarEnlace", ValidarEnlaceRequest.class).getReturnType());
+        verify(recuperacion).existeEnlaceVigente(hash);
+        verifyNoMoreInteractions(recuperacion);
     }
 
     private void validar(boolean primero, ValidarEnlaceRequest request) {

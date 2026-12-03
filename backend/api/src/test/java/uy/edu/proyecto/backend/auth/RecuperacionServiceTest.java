@@ -56,7 +56,7 @@ class RecuperacionServiceTest {
                 new SolicitarRecuperacionRequest("67890127", "SOCIO"));
 
         assertEquals(
-                "Si su cédula se encuentra registrada, se le ha enviado un correo electrónico con las instrucciones.",
+                "Si tu cédula está registrada, te enviamos un correo electrónico con las instrucciones.",
                 response.message());
         verify(repository).invalidarEnlacesPendientes(12L);
         ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
@@ -85,7 +85,7 @@ class RecuperacionServiceTest {
                 new SolicitarRecuperacionRequest("67890127", "SOCIO"));
 
         assertEquals(
-                "Si su cédula se encuentra registrada, se le ha enviado un correo electrónico con las instrucciones.",
+                "Si tu cédula está registrada, te enviamos un correo electrónico con las instrucciones.",
                 response.message());
         verify(repository, never()).crearEnlace(any(), any(), any());
         verifyNoInteractions(eventPublisher);
@@ -119,7 +119,7 @@ class RecuperacionServiceTest {
                 new SolicitarRecuperacionRequest("67890127", "SOCIO"));
 
         assertEquals(
-                "Si su cédula se encuentra registrada, se le ha enviado un correo electrónico con las instrucciones.",
+                "Si tu cédula está registrada, te enviamos un correo electrónico con las instrucciones.",
                 response.message());
         verify(repository, never()).invalidarEnlacesPendientes(12L);
         verify(repository, never()).crearEnlace(any(), any(), any());
