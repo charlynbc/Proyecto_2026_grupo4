@@ -105,8 +105,27 @@ Future<void> _pump(
 }
 
 final _cancelButton = find.byKey(const Key('cancel-schedule-9100'));
-final _started = find.text('Ya empezó');
-final _outside = find.text('Fuera de plazo');
+
+/// Que no haya botón y tampoco ningún texto en su lugar: los dos textos que
+/// se eliminaron van escritos a mano para que, si reaparece alguno, falle. La
+/// celda del estado muestra solo el estado.
+void _expectNothingOffered({String status = 'Agendada'}) {
+  expect(_cancelButton, findsNothing);
+  expect(find.byType(TextButton), findsNothing);
+  expect(find.text('Cancelar'), findsNothing);
+  expect(find.text('Ya empezó'), findsNothing);
+  expect(find.text('Fuera de plazo'), findsNothing);
+  expect(find.byKey(const Key('cancel-schedule-note-9100')), findsNothing);
+  expect(find.text(status), findsOneWidget);
+}
+
+void _expectOffered() {
+  expect(_cancelButton, findsOneWidget);
+  expect(find.text('Cancelar'), findsOneWidget);
+  expect(find.text('Ya empezó'), findsNothing);
+  expect(find.text('Fuera de plazo'), findsNothing);
+  expect(find.text('Agendada'), findsOneWidget);
+}
 
 void main() {
   setUpAll(loadRoboto);
@@ -118,9 +137,7 @@ void main() {
       ) async {
         await _pump(tester, _entry(), now: _uy(8, 0), size: layout.size);
 
-        expect(_cancelButton, findsOneWidget);
-        expect(_started, findsNothing);
-        expect(_outside, findsNothing);
+        _expectOffered();
       });
 
       testWidgets('agendada que no empezó y con cancelable en verdadero: '
@@ -132,13 +149,11 @@ void main() {
           size: layout.size,
         );
 
-        expect(_cancelButton, findsOneWidget);
-        expect(_started, findsNothing);
-        expect(_outside, findsNothing);
+        _expectOffered();
       });
 
-      testWidgets('agendada que no empezó y con cancelable en falso: Fuera de '
-          'plazo, sin botón', (tester) async {
+      testWidgets('agendada que no empezó y con cancelable en falso: ni botón '
+          'ni texto', (tester) async {
         await _pump(
           tester,
           _entry(cancelable: false),
@@ -146,23 +161,20 @@ void main() {
           size: layout.size,
         );
 
-        expect(_outside, findsOneWidget);
-        expect(_cancelButton, findsNothing);
-        expect(_started, findsNothing);
+        _expectNothingOffered();
       });
 
-      testWidgets('ya empezó con el campo ausente: Ya empezó, sin botón', (
+      testWidgets('ya empezó con el campo ausente: ni botón ni texto', (
         tester,
       ) async {
         await _pump(tester, _entry(), now: _uy(10, 30), size: layout.size);
 
-        expect(_started, findsOneWidget);
-        expect(_cancelButton, findsNothing);
-        expect(_outside, findsNothing);
+        _expectNothingOffered();
       });
 
-      testWidgets('ya empezó con cancelable en verdadero: Ya empezó, sin '
-          'botón', (tester) async {
+      testWidgets('ya empezó con cancelable en verdadero: ni botón ni texto', (
+        tester,
+      ) async {
         await _pump(
           tester,
           _entry(cancelable: true),
@@ -170,12 +182,12 @@ void main() {
           size: layout.size,
         );
 
-        expect(_started, findsOneWidget);
-        expect(_cancelButton, findsNothing);
+        _expectNothingOffered();
       });
 
-      testWidgets('ya empezó con cancelable en falso: Ya empezó y no Fuera de '
-          'plazo', (tester) async {
+      testWidgets('ya empezó con cancelable en falso: ni botón ni texto', (
+        tester,
+      ) async {
         await _pump(
           tester,
           _entry(cancelable: false),
@@ -183,9 +195,7 @@ void main() {
           size: layout.size,
         );
 
-        expect(_started, findsOneWidget);
-        expect(_outside, findsNothing);
-        expect(_cancelButton, findsNothing);
+        _expectNothingOffered();
       });
 
       testWidgets('justo en el instante de inicio no se ofrece Cancelar', (
@@ -193,8 +203,7 @@ void main() {
       ) async {
         await _pump(tester, _entry(), now: _uy(10, 0), size: layout.size);
 
-        expect(_started, findsOneWidget);
-        expect(_cancelButton, findsNothing);
+        _expectNothingOffered();
       });
 
       testWidgets('un minuto antes del inicio sí se ofrece Cancelar', (
@@ -202,32 +211,27 @@ void main() {
       ) async {
         await _pump(tester, _entry(), now: _uy(9, 59), size: layout.size);
 
-        expect(_cancelButton, findsOneWidget);
-        expect(_started, findsNothing);
+        _expectOffered();
       });
 
-      for (final status in const [
-        'ATENDIDA',
-        'NO_ATENDIDA',
-        'NO_ASISTIO',
-        'NO_SE_PRESENTO',
-        'CANCELADA_SOCIO',
-        'CANCELADA_INSTITUCION',
-      ]) {
-        testWidgets('$status no muestra botón ni textos nuevos', (
-          tester,
-        ) async {
+      for (final status in const {
+        'ATENDIDA': 'Atendida',
+        'NO_ATENDIDA': 'No atendida',
+        'NO_ASISTIO': 'No asistió',
+        'NO_SE_PRESENTO': 'No se presentó',
+        'CANCELADA_SOCIO': 'Cancelada por el socio',
+        'CANCELADA_INSTITUCION': 'Cancelada por la institución',
+      }.entries) {
+        testWidgets('${status.key} no muestra botón ni textos', (tester) async {
           for (final cancelable in const <bool?>[null, true, false]) {
             await _pump(
               tester,
-              _entry(status: status, cancelable: cancelable),
+              _entry(status: status.key, cancelable: cancelable),
               now: _uy(8, 0),
               size: layout.size,
             );
 
-            expect(_cancelButton, findsNothing);
-            expect(_started, findsNothing);
-            expect(_outside, findsNothing);
+            _expectNothingOffered(status: status.value);
           }
         });
       }
@@ -235,26 +239,35 @@ void main() {
   }
 
   group('a 320 px con Roboto y texto al doble', () {
-    for (final entry in {
-      'Ya empezó': (_entry(), _uy(10, 30)),
-      'Fuera de plazo': (_entry(cancelable: false), _uy(8, 0)),
-      'Cancelar': (_entry(), _uy(8, 0)),
-    }.entries) {
-      testWidgets('${entry.key} no desborda', (tester) async {
-        await _pump(
-          tester,
-          entry.value.$1,
-          now: entry.value.$2,
-          size: const Size(320, 1800),
-          textScale: 2,
-        );
+    testWidgets('con el botón Cancelar no desborda', (tester) async {
+      await _pump(
+        tester,
+        _entry(),
+        now: _uy(8, 0),
+        size: const Size(320, 1800),
+        textScale: 2,
+      );
 
-        expect(find.text(entry.key), findsWidgets);
-        expect(tester.takeException(), isNull);
-        final note = find.text(entry.key).first;
-        expect(tester.getRect(note).right, lessThanOrEqualTo(320));
-        expect(tester.getRect(note).left, greaterThanOrEqualTo(0));
-      });
-    }
+      _expectOffered();
+      expect(tester.takeException(), isNull);
+      final rect = tester.getRect(_cancelButton);
+      expect(rect.left, greaterThanOrEqualTo(0));
+      expect(rect.right, lessThanOrEqualTo(320));
+    });
+
+    testWidgets('sin botón la tarjeta no desborda y queda solo el estado', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _entry(cancelable: false),
+        now: _uy(8, 0),
+        size: const Size(320, 1800),
+        textScale: 2,
+      );
+
+      _expectNothingOffered();
+      expect(tester.takeException(), isNull);
+    });
   });
 }

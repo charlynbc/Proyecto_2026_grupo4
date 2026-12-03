@@ -24,30 +24,15 @@ String _time(ScheduleEntry entry) => '${entry.startTime} - ${entry.endTime}';
 
 String _arrival(ScheduleEntry entry) => entry.arrivalTime ?? _noArrival;
 
-/// Lo que va donde estaba el botón «Cancelar» de una consulta agendada: el
-/// botón, o un texto corto y apagado si ya no se puede cancelar.
-Widget _cancelOffer(
-  BuildContext context,
-  WidgetRef ref,
-  ScheduleEntry entry,
-  DateTime now,
-) {
-  Widget note(String text) => Text(
-    text,
-    key: Key('cancel-schedule-note-${entry.appointmentId}'),
-    style: Theme.of(context).textTheme.bodySmall
-        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+/// El botón «Cancelar» de una consulta. Solo se dibuja si [canOfferCancel] lo
+/// permite: cuando no, no queda nada en su lugar.
+Widget _cancelButton(BuildContext context, WidgetRef ref, ScheduleEntry entry) {
+  return TextButton(
+    key: Key('cancel-schedule-${entry.appointmentId}'),
+    onPressed: () =>
+        showCancelScheduleDialog(context: context, ref: ref, entry: entry),
+    child: const Text('Cancelar'),
   );
-  return switch (canCancelOffer(entry, now)) {
-    CancelOffer.cancel || CancelOffer.none => TextButton(
-      key: Key('cancel-schedule-${entry.appointmentId}'),
-      onPressed: () =>
-          showCancelScheduleDialog(context: context, ref: ref, entry: entry),
-      child: const Text('Cancelar'),
-    ),
-    CancelOffer.started => note('Ya empezó'),
-    CancelOffer.outsideWindow => note('Fuera de plazo'),
-  };
 }
 
 /// La página de la agenda: el total, la tabla o las tarjetas, el aviso de
@@ -188,18 +173,13 @@ class _ScheduleTableState extends State<_ScheduleTable> {
                     DataCell(Text(_time(entry))),
                     DataCell(Text(entry.clinic.name)),
                     DataCell(
-                      entry.status == 'AGENDADA'
+                      canOfferCancel(entry, widget.now)
                           ? Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(scheduleStatusLabel(entry.status)),
                                 const SizedBox(width: 8),
-                                _cancelOffer(
-                                  context,
-                                  widget.ref,
-                                  entry,
-                                  widget.now,
-                                ),
+                                _cancelButton(context, widget.ref, entry),
                               ],
                             )
                           : Text(scheduleStatusLabel(entry.status)),
@@ -258,8 +238,7 @@ class _ScheduleCard extends StatelessWidget {
                 Text(_arrival(entry)),
               ],
             ),
-            if (entry.status == 'AGENDADA')
-              _cancelOffer(context, ref, entry, now),
+            if (canOfferCancel(entry, now)) _cancelButton(context, ref, entry),
           ],
         ),
       ),

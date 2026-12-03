@@ -40,88 +40,73 @@ ScheduleEntry _entry({String status = 'AGENDADA', bool? cancelable}) =>
 void main() {
   group('una consulta agendada que todavía no empezó', () {
     test('con el campo ausente se ofrece Cancelar', () {
-      expect(canCancelOffer(_entry(), _uy(8, 0)), CancelOffer.cancel);
+      expect(canOfferCancel(_entry(), _uy(8, 0)), isTrue);
     });
 
     test('con cancelable en verdadero se ofrece Cancelar', () {
-      expect(
-        canCancelOffer(_entry(cancelable: true), _uy(8, 0)),
-        CancelOffer.cancel,
-      );
+      expect(canOfferCancel(_entry(cancelable: true), _uy(8, 0)), isTrue);
     });
 
-    test('con cancelable en falso se muestra Fuera de plazo', () {
-      expect(
-        canCancelOffer(_entry(cancelable: false), _uy(8, 0)),
-        CancelOffer.outsideWindow,
-      );
+    test('con cancelable en falso no se ofrece Cancelar', () {
+      expect(canOfferCancel(_entry(cancelable: false), _uy(8, 0)), isFalse);
     });
 
     test('no copia el plazo: a una hora del inicio y con el campo ausente '
         'se ofrece Cancelar', () {
-      expect(canCancelOffer(_entry(), _uy(9, 0)), CancelOffer.cancel);
+      expect(canOfferCancel(_entry(), _uy(9, 0)), isTrue);
     });
   });
 
   group('una consulta agendada que ya empezó', () {
-    test('con el campo ausente se muestra Ya empezó', () {
-      expect(canCancelOffer(_entry(), _uy(10, 30)), CancelOffer.started);
+    test('con el campo ausente no se ofrece Cancelar', () {
+      expect(canOfferCancel(_entry(), _uy(10, 30)), isFalse);
     });
 
     test('con cancelable en verdadero prevalece lo que calcula el cliente', () {
-      expect(
-        canCancelOffer(_entry(cancelable: true), _uy(10, 30)),
-        CancelOffer.started,
-      );
+      expect(canOfferCancel(_entry(cancelable: true), _uy(10, 30)), isFalse);
     });
 
-    test('con cancelable en falso también se muestra Ya empezó', () {
-      expect(
-        canCancelOffer(_entry(cancelable: false), _uy(10, 30)),
-        CancelOffer.started,
-      );
+    test('con cancelable en falso tampoco', () {
+      expect(canOfferCancel(_entry(cancelable: false), _uy(10, 30)), isFalse);
     });
 
-    test('al día siguiente de la consulta también', () {
-      expect(
-        canCancelOffer(_entry(), DateTime.utc(2026, 10, 27, 12)),
-        CancelOffer.started,
-      );
+    test('al día siguiente de la consulta tampoco', () {
+      expect(canOfferCancel(_entry(), DateTime.utc(2026, 10, 27, 12)), isFalse);
     });
   });
 
   group('límite del reloj', () {
     test('justo en el instante de inicio no se ofrece Cancelar', () {
-      expect(canCancelOffer(_entry(), _uy(10, 0)), CancelOffer.started);
+      expect(canOfferCancel(_entry(), _uy(10, 0)), isFalse);
     });
 
     test('un minuto antes del inicio sí se ofrece Cancelar', () {
-      expect(canCancelOffer(_entry(), _uy(9, 59)), CancelOffer.cancel);
+      expect(canOfferCancel(_entry(), _uy(9, 59)), isTrue);
     });
 
-    test('un minuto después del inicio ya empezó', () {
-      expect(canCancelOffer(_entry(), _uy(10, 1)), CancelOffer.started);
+    test('un minuto después del inicio no', () {
+      expect(canOfferCancel(_entry(), _uy(10, 1)), isFalse);
     });
 
     test('la hora es la de Uruguay: 10:00 de Uruguay son las 13:00 UTC', () {
       expect(
-        canCancelOffer(_entry(), DateTime.utc(2026, 10, 26, 12, 59)),
-        CancelOffer.cancel,
+        canOfferCancel(_entry(), DateTime.utc(2026, 10, 26, 12, 59)),
+        isTrue,
       );
       expect(
-        canCancelOffer(_entry(), DateTime.utc(2026, 10, 26, 13, 0)),
-        CancelOffer.started,
+        canOfferCancel(_entry(), DateTime.utc(2026, 10, 26, 13, 0)),
+        isFalse,
       );
     });
 
     test('un reloj en hora local del dispositivo da lo mismo', () {
       final local = DateTime.utc(2026, 10, 26, 12, 59).toLocal();
 
-      expect(canCancelOffer(_entry(), local), CancelOffer.cancel);
+      expect(canOfferCancel(_entry(), local), isTrue);
     });
   });
 
-  group('los estados que no son AGENDADA no cambian', () {
+  group('los estados que no son AGENDADA nunca ofrecen Cancelar', () {
     for (final status in const [
       'ATENDIDA',
       'NO_ATENDIDA',
@@ -131,14 +116,14 @@ void main() {
       'CANCELADA_INSTITUCION',
     ]) {
       for (final cancelable in const <bool?>[null, true, false]) {
-        test('$status con cancelable $cancelable no ofrece nada', () {
+        test('$status con cancelable $cancelable', () {
           for (final now in [_uy(8, 0), _uy(10, 30)]) {
             expect(
-              canCancelOffer(
+              canOfferCancel(
                 _entry(status: status, cancelable: cancelable),
                 now,
               ),
-              CancelOffer.none,
+              isFalse,
             );
           }
         });
