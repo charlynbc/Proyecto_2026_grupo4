@@ -1,6 +1,7 @@
 import 'package:agenda_medica/features/estadisticas/consultas/models/appointment_statistics.dart';
 import 'package:agenda_medica/features/estadisticas/consultas/providers/appointment_statistics_provider.dart';
 import 'package:agenda_medica/features/estadisticas/consultas/repositories/appointment_statistics_repository.dart';
+import 'package:agenda_medica/features/estadisticas/consultas/widgets/appointment_group_cards.dart';
 import 'package:agenda_medica/features/estadisticas/consultas/repositories/fake_appointment_statistics_repository.dart';
 import 'package:agenda_medica/features/estadisticas/tabs/appointment_statistics_tab.dart';
 import 'package:flutter/material.dart';
@@ -307,6 +308,206 @@ void main() {
       }
       expect(node.label, expected.toString());
       handle.dispose();
+    });
+  });
+
+  group('columnas según el ancho', () {
+    List<AppointmentGroup> named(int count) => [
+      for (var i = 1; i <= count; i++) groupOf(id: i, name: 'Grupo $i'),
+    ];
+
+    /// El widget suelto en un contenedor de [width] px, para probar anchos que
+    /// la pestaña no da (su contenido no pasa de 868 px).
+    Future<void> pumpIn(
+      WidgetTester tester,
+      double width,
+      List<AppointmentGroup> groups,
+    ) async {
+      tester.view.physicalSize = const Size(1400, 20000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: width,
+                  child: AppointmentGroupCards(
+                    statistics: _grouped(AppointmentGrouping.specialty, groups),
+                    requestedGrouping: AppointmentGrouping.specialty,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    /// Cuántas tarjetas hay en la primera fila (mismo top que la primera).
+    int firstRow(WidgetTester tester, int count) {
+      final top = tester.getTopLeft(_card(0)).dy;
+      var n = 0;
+      for (var i = 0; i < count; i++) {
+        if (tester.getTopLeft(_card(i)).dy == top) n++;
+      }
+      return n;
+    }
+
+    testWidgets('a 1200 px de ventana la pestaña pone dos tarjetas por fila', (
+      tester,
+    ) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, named(4)),
+      );
+      await _pump(tester, repository, size: const Size(1200, 6000));
+      await _pick(tester, 'Especialidad');
+
+      expect(tester.takeException(), isNull);
+      final first = tester.getTopLeft(_card(0));
+      final second = tester.getTopLeft(_card(1));
+      expect(second.dy, first.dy);
+      expect(second.dx, greaterThan(first.dx));
+      expect(firstRow(tester, 4), greaterThanOrEqualTo(2));
+      // La tercera baja a la segunda fila, bajo la primera.
+      expect(tester.getTopLeft(_card(2)).dy, greaterThan(first.dy));
+      expect(tester.getTopLeft(_card(2)).dx, first.dx);
+      for (var i = 0; i < 4; i++) {
+        final width = tester.getSize(_card(i)).width;
+        // El contenido mide 900 px: dos columnas de (900 - 12) / 2 = 444.
+        expect(width, 444, reason: 'tarjeta $i');
+      }
+    });
+
+    testWidgets('a 320 px hay una sola columna del ancho disponible', (
+      tester,
+    ) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, named(3)),
+      );
+      await _pump(tester, repository, size: const Size(320, 12000));
+      await _pick(tester, 'Especialidad');
+
+      final wrap = tester.getSize(find.byKey(const Key('stats-groups-wrap')));
+      final first = tester.getTopLeft(_card(0));
+      final second = tester.getTopLeft(_card(1));
+      expect(second.dx, first.dx);
+      expect(second.dy, greaterThan(first.dy));
+      for (var i = 0; i < 3; i++) {
+        expect(
+          tester.getSize(_card(i)).width,
+          wrap.width,
+          reason: 'tarjeta $i',
+        );
+      }
+    });
+
+    testWidgets('a 320 px con el texto al doble no desborda ni lanza', (
+      tester,
+    ) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, named(4)),
+      );
+      await _pump(tester, repository, size: const Size(320, 14000), scale: 2);
+      await _pick(tester, 'Especialidad');
+
+      expect(tester.takeException(), isNull);
+      expect(_cards(), findsNWidgets(4));
+      expect(tester.getTopLeft(_card(1)).dx, tester.getTopLeft(_card(0)).dx);
+      for (var i = 0; i < 4; i++) {
+        expect(tester.getRect(_card(i)).right, lessThanOrEqualTo(320));
+      }
+    });
+
+    testWidgets('con 612 px hay dos columnas y con 611, una', (tester) async {
+      await pumpIn(tester, 612, named(4));
+      expect(firstRow(tester, 4), 2);
+      expect(tester.getSize(_card(0)).width, (612 - 12) / 2);
+
+      await pumpIn(tester, 611, named(4));
+      expect(firstRow(tester, 4), 1);
+      expect(tester.getSize(_card(0)).width, 611);
+    });
+
+    testWidgets('con 924 px hay tres columnas y con 923, dos', (tester) async {
+      await pumpIn(tester, 924, named(6));
+      expect(firstRow(tester, 6), 3);
+      expect(tester.getSize(_card(0)).width, (924 - 24) / 3);
+      final lefts = {
+        for (var i = 0; i < 3; i++) tester.getTopLeft(_card(i)).dx,
+      };
+      expect(lefts, hasLength(3));
+
+      await pumpIn(tester, 923, named(6));
+      expect(firstRow(tester, 6), 2);
+    });
+
+    testWidgets('nunca pasa de tres columnas', (tester) async {
+      await pumpIn(tester, 1400, named(8));
+
+      expect(firstRow(tester, 8), 3);
+      expect(tester.getSize(_card(0)).width, (1400 - 24) / 3);
+    });
+
+    testWidgets('el orden de izquierda a derecha y de arriba a abajo es el '
+        'del servidor', (tester) async {
+      await pumpIn(tester, 924, named(8));
+
+      final positions = [
+        for (var i = 0; i < 8; i++) (i: i, p: tester.getTopLeft(_card(i))),
+      ];
+      final sorted = [...positions]
+        ..sort((a, b) {
+          final byRow = a.p.dy.compareTo(b.p.dy);
+          return byRow != 0 ? byRow : a.p.dx.compareTo(b.p.dx);
+        });
+      expect([for (final e in sorted) e.i], [0, 1, 2, 3, 4, 5, 6, 7]);
+      for (var i = 0; i < 8; i++) {
+        expect(_textIn(_card(i), 'Grupo ${i + 1}'), findsOneWidget);
+      }
+    });
+
+    testWidgets('el orden de lectura del lector de pantalla es el del '
+        'servidor', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpIn(tester, 924, named(5));
+
+      final labels = [
+        for (var i = 0; i < 5; i++) tester.getSemantics(_card(i)).label,
+      ];
+      expect(
+        [for (final l in labels) l.split(',').first],
+        ['Grupo 1', 'Grupo 2', 'Grupo 3', 'Grupo 4', 'Grupo 5'],
+      );
+      final order = [
+        for (var i = 0; i < 5; i++) tester.getSemantics(_card(i)).id,
+      ];
+      expect([...order]..sort(), order);
+      handle.dispose();
+    });
+
+    testWidgets('con 45 grupos y ancho amplio se sigue paginando de a 20', (
+      tester,
+    ) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, named(45)),
+      );
+      await _pump(tester, repository, size: const Size(1200, 30000));
+      await _pick(tester, 'Especialidad');
+
+      expect(_cards(), findsNWidgets(20));
+      expect(_shown(tester), 'Mostrando 20 de 45');
+      await tester.tap(find.byKey(const Key('stats-groups-more')));
+      await tester.pumpAndSettle();
+      expect(_cards(), findsNWidgets(40));
+      expect(_shown(tester), 'Mostrando 40 de 45');
+      await tester.tap(find.byKey(const Key('stats-groups-more')));
+      await tester.pumpAndSettle();
+      expect(_cards(), findsNWidgets(45));
+      expect(_shown(tester), 'Mostrando 45 de 45');
+      expect(find.byKey(const Key('stats-groups-more')), findsNothing);
     });
   });
 

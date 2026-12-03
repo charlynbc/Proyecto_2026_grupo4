@@ -28,6 +28,20 @@ class AppointmentGroupCards extends StatefulWidget {
 
   static const int pageSize = 20;
 
+  /// Ancho mínimo de una tarjeta, separación entre tarjetas y tope de
+  /// columnas. Con poco ancho (320 px) queda una sola columna.
+  static const double minCardWidth = 300;
+  static const double cardSpacing = 12;
+  static const int maxColumns = 3;
+
+  /// Cuántas columnas entran en [width] px: las que caben con el ancho mínimo
+  /// y la separación, entre 1 y [maxColumns].
+  static int columnsFor(double width) =>
+      ((width + cardSpacing) / (minCardWidth + cardSpacing)).floor().clamp(
+        1,
+        maxColumns,
+      );
+
   /// "Consultas por especialidad", "por médico", etc.
   static String titleOf(AppointmentGrouping grouping) => switch (grouping) {
     AppointmentGrouping.specialty => 'Consultas por especialidad',
@@ -93,8 +107,35 @@ class _AppointmentGroupCardsState extends State<AppointmentGroupCards> {
             text: 'Sin consultas en el período',
           )
         else ...[
-          for (var i = 0; i < shown; i++)
-            _GroupCard(index: i, grouping: grouping, group: groups[i]),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const spacing = AppointmentGroupCards.cardSpacing;
+              final columns = AppointmentGroupCards.columnsFor(
+                constraints.maxWidth,
+              );
+              final cardWidth =
+                  (constraints.maxWidth - spacing * (columns - 1)) / columns;
+              // Wrap: de izquierda a derecha y luego hacia abajo, en el orden
+              // del servidor. Cada tarjeta con su altura natural.
+              return Wrap(
+                key: const Key('stats-groups-wrap'),
+                spacing: spacing,
+                runSpacing: spacing,
+                children: [
+                  for (var i = 0; i < shown; i++)
+                    SizedBox(
+                      width: cardWidth,
+                      child: _GroupCard(
+                        index: i,
+                        grouping: grouping,
+                        group: groups[i],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: AppointmentGroupCards.cardSpacing),
           if (groups.length > AppointmentGroupCards.pageSize) ...[
             const SizedBox(height: 4),
             Text(
@@ -158,7 +199,7 @@ class _GroupCard extends StatelessWidget {
       label: label.toString(),
       child: ExcludeSemantics(
         child: Card(
-          margin: const EdgeInsets.only(bottom: 12),
+          margin: EdgeInsets.zero,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
