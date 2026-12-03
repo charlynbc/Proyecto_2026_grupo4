@@ -174,7 +174,7 @@ $env:ANUNCIOS_BUCKET = "anuncios"                              # opcional; por d
 Si falta una obligatoria, el programa dice cuál (por nombre, sin mostrar valores) y termina con código 2 sin
 tocar nada.
 
-**Modo de prueba** (no escribe nada). Desde `backendpi`:
+**Modo de prueba** (no escribe nada). Desde `backend\api`:
 
 ```powershell
 .\mvnw.cmd -B spring-boot:run "-Dspring-boot.run.main-class=uy.edu.proyecto.backend.anuncio.RellenarMiniaturas"
@@ -198,7 +198,7 @@ principal en el plugin, por eso se pasa con `spring-boot.run.main-class`.
 | `--desde-id N` | Empieza en la imagen con `id_imagen` mayor o igual a N (para reanudar un tramo). |
 | `--informe ruta` | Además de la pantalla, escribe el informe en ese archivo (UTF-8). Usá una ruta fuera del repositorio. |
 
-Ejemplo: `"-Dspring-boot.run.arguments=--aplicar --limite 20 --informe C:	emp\miniaturas.txt"`.
+Ejemplo: `"-Dspring-boot.run.arguments=--aplicar --limite 20 --informe C:\temp\miniaturas.txt"`.
 
 **Cómo leer el informe.** Una línea de resumen:
 
