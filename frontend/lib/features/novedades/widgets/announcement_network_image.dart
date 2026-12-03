@@ -21,6 +21,7 @@ class AnnouncementNetworkImage extends StatelessWidget {
     this.excludeFromSemantics = false,
     this.imageKey,
     this.variant = AnnouncementImageVariant.original,
+    this.frameBuilder,
   });
 
   /// El id de la imagen del contrato, que es la clave de la caché. Si no
@@ -45,6 +46,9 @@ class AnnouncementNetworkImage extends StatelessWidget {
   /// URL que se pasa es de verdad la miniatura.
   final AnnouncementImageVariant variant;
 
+  /// Para animar la aparición de la imagen (ver [Image.frameBuilder]).
+  final ImageFrameBuilder? frameBuilder;
+
   @override
   Widget build(BuildContext context) {
     return Image(
@@ -59,6 +63,7 @@ class AnnouncementNetworkImage extends StatelessWidget {
       fit: fit,
       semanticLabel: semanticLabel,
       excludeFromSemantics: excludeFromSemantics,
+      frameBuilder: frameBuilder,
       loadingBuilder: (context, child, progress) =>
           progress == null ? child : placeholder(context),
       errorBuilder: (context, _, _) => error(context),

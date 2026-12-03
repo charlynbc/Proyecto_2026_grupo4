@@ -17,6 +17,13 @@ typedef AnnouncementImagePrecache = Future<void> Function(
   ImageProvider provider,
 );
 
+/// Arma el origen de la descarga de las imágenes de las novedades. Solo las
+/// pruebas lo reemplazan (para controlar cuándo termina cada descarga, sin
+/// red); en la app es siempre [announcementImageSource].
+@visibleForTesting
+ImageProvider<Object> Function(String url) announcementSourceBuilder =
+    announcementImageSource;
+
 /// El proveedor de la imagen de red de una novedad. Con [imageId] se guarda
 /// en la caché por id (ver [AnnouncementImageProvider]); sin id, por URL. Es
 /// el mismo que usan las vistas, así que lo precargado se reutiliza.
@@ -27,7 +34,7 @@ ImageProvider announcementImageProvider({
   AnnouncementImageVariant variant = AnnouncementImageVariant.original,
 }) {
   if (imageId == null) {
-    final source = announcementImageSource(url);
+    final source = announcementSourceBuilder(url);
     return cacheWidth == null ? source : ResizeImage(source, width: cacheWidth);
   }
   return AnnouncementImageProvider(
@@ -35,6 +42,7 @@ ImageProvider announcementImageProvider({
     url: url,
     cacheWidth: cacheWidth,
     variant: variant,
+    sourceBuilder: announcementSourceBuilder,
   );
 }
 
