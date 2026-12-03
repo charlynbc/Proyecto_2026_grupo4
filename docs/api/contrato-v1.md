@@ -198,7 +198,7 @@ Los nombres de operación, DTO y parámetro de esta tabla son los del Diseño. E
 | 41 | `GET /api/medico/atenciones` | consulta de las atenciones registradas por el médico (sin operación propia en 2.1 a 2.7) | `AtencionMedicaDTO` | - | 25 |
 | 42 | `GET /api/medico/atenciones/{idAtencion}` | detalle de una atención propia | `AtencionMedicaDTO` | - | 25 |
 | 43 | `GET /api/medico/pases` | consulta de los pases emitidos por el médico (sin operación propia en 2.1 a 2.7) | `PaseEmitidoDTO` | - | 26 |
-| 63 | `POST /api/auth/primer-ingreso/validar` | validación anticipada sin consumo (extensión de RF-02) | `ValidarEnlaceRequest` | S02 | 02 |
+| 63 | `POST /api/auth/primer-ingreso/validar` | validación anticipada sin consumo; devuelve los datos de contacto guardados para precargar el formulario (extensión de RF-02) | `ValidarEnlaceRequest`, `DatosContactoEnlaceResponse` | S02 | 02 |
 | 64 | `POST /api/auth/recuperacion/validar` | validación anticipada sin consumo (extensión de RF-05) | `ValidarEnlaceRequest` | - | 05 |
 | 73 | `POST /api/dispositivos/baja` | baja del destino push antes de cerrar sesión (sin operación en 2.1 a 2.7) | - | - | RNF-23 |
 
@@ -346,7 +346,7 @@ Lo que pase después (enviar el enlace de un solo uso válido por 24 horas, envi
 | `telefono2` | texto | no | |
 | `password` | texto | sí | Mínimo 8 caracteres (parámetro configurable, 3.1.3). |
 
-El correo **no** se envía ni se puede modificar en el primer ingreso (RF-02).
+El correo **no** se envía ni se puede modificar en el primer ingreso (RF-02). El formulario puede venir precargado con los datos de contacto que devuelve la validación del enlace; el correo sigue sin mostrarse.
 
 ```json
 {
@@ -2422,7 +2422,7 @@ No devuelve token ni inicia sesión: el cliente vuelve al login (igual que #5, P
 - **Roles:** público; recibe el token de recuperación de contraseña.
 - **RF:** RF-05, RNF-10. **Estado:** IMPLEMENTADA EN BACKEND (PR #75).
 
-**Contrato común de #63 y #64.** El frontend llama al endpoint del flujo correspondiente apenas abre el enlace, antes de solicitar la contraseña. No requiere JWT; no enviar `Authorization` ni llamar a refresh para esta consulta. El token viaja en el cuerpo JSON, no en la URL de la API.
+**Contrato común de la validación de primer ingreso y la de recuperación.** El frontend llama al endpoint del flujo correspondiente apenas abre el enlace, antes de solicitar la contraseña. No requiere JWT; no enviar `Authorization` ni llamar a refresh para esta consulta. El token viaja en el cuerpo JSON, no en la URL de la API.
 
 | Campo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
@@ -2432,7 +2432,27 @@ No devuelve token ni inicia sesión: el cliente vuelve al login (igual que #5, P
 { "token": "<token-del-enlace>" }
 ```
 
-**Respuesta 200, sin cuerpo.** Solo indica que en ese instante existe un enlace del tipo esperado, sin usar y sin vencer, asociado a una cuenta habilitada. Para #63 la cuenta debe tener el primer ingreso pendiente; para #64 debe haberlo completado. No devuelve identidad, correo, rol ni vencimiento.
+**Cuándo responde 200.** En ese instante existe un enlace del tipo esperado, sin usar y sin vencer, asociado a una cuenta habilitada. En primer ingreso la cuenta debe tener el primer ingreso pendiente; en recuperación debe haberlo completado.
+
+**Respuesta 200 de la validación de recuperación, sin cuerpo.** No devuelve identidad, correo, rol ni vencimiento.
+
+**Respuesta 200 de la validación de primer ingreso (`DatosContactoEnlaceResponse`).** Devuelve los datos de contacto que el administrador cargó para la cuenta (por alta manual o carga masiva), para que el formulario de activación venga precargado:
+
+```json
+{
+  "telefono1": "099123456",
+  "telefono2": null,
+  "direccion": "Av. 18 de Julio 1234, Montevideo"
+}
+```
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `telefono1` | texto | Siempre presente. |
+| `telefono2` | texto o `null` | `null` si la cuenta no tiene teléfono 2. |
+| `direccion` | texto o `null` | `null` si la cuenta no tiene dirección (por ejemplo, una carga masiva sin esa columna completa). |
+
+Solo devuelve estos tres datos de contacto: no devuelve identidad, correo, rol ni vencimiento. **Es el único endpoint público que devuelve datos de una persona**, y cualquiera que tenga el enlace puede leerlos mientras siga vigente (se puede consultar más de una vez); una vez usado, vencido o reemplazado responde `400 ENLACE_INVALIDO`. Por eso la respuesta lleva siempre `Cache-Control: no-store`. Los datos pueden cambiar entre validar y completar: al completar, el servidor guarda lo que recibe en ese pedido, no lo que devolvió la validación; la persona puede corregir cualquiera de los tres antes de activar. El correo sigue sin devolverse ni mostrarse. Un cliente que reciba `200` sin cuerpo (un servidor sin este cambio) deja el formulario vacío.
 
 **Respuesta 400.** Todos los enlaces inválidos reciben exactamente el mismo código y mensaje que #5 y #49 (RNF-10): inexistente, vencido, usado, reemplazado, de otro tipo, cuenta inactiva o en un estado incompatible con el flujo. Un cuerpo ausente, `null`, o un token ausente, `null`, vacío o en blanco recibe también esta respuesta. El JSON mal formado o con tipos incompatibles es un error de formato HTTP `400`, previo a validar el enlace.
 
@@ -3193,7 +3213,7 @@ Todo lo que los requerimientos, los casos de uso y el Diseño no resuelven. **No
 | P-01 | El error uniforme es solo `{code, message}`. ¿Cómo se informa **qué campo** falló en un formulario (400) y **qué fechas y números** chocan en un solapamiento (CU 3.3.1, 7.A.2: "informa las fechas y números en conflicto")? | #11, #13, #25 y todos los formularios | muestra el `message` completo en un aviso general, sin marcar campos. |
 | P-02 | **Pendiente de decisión de seguridad:** arquitectura 8.3 exige CSRF para operaciones con cookie, pero el backend actual tiene `csrf.disable()` y no emite `CSRF_INVALIDO`. El refresh usa la cookie `refresh_token` (`HttpOnly`, `SameSite` configurable, `Path=/api/auth`); logout requiere un JWT Bearer. Definir una protección concreta para refresh con el frontend antes del despliegue público, sin introducir una cabecera incompatible de forma unilateral. | #2, #3 | no envía cabecera CSRF; depende de la autenticación y política de cookies existentes. |
 | P-03 | RF-01 no define límite de intentos fallidos ni bloqueo temporal de login. | #1 | no asume ninguno. |
-| P-04 | El primer ingreso (CU 3.1.2, pasos 8 y 9) valida el enlace y **muestra el correo registrado, no editable**, antes de pedir los datos. El Diseño 2.1 a 2.7 (figuras 1 a 7) solo tiene `activar(token, datos, clave)`: no hay operación para validar el enlace ni leer el correo. Tampoco se define a qué ruta del cliente apunta el enlace ni cómo viaja el token. | #5 | muestra el formulario sin el correo y valida el enlace recién al enviar. |
+| P-04 | El primer ingreso (CU 3.1.2, pasos 8 y 9) valida el enlace y **muestra el correo registrado, no editable**, antes de pedir los datos. El Diseño 2.1 a 2.7 (figuras 1 a 7) solo tiene `activar(token, datos, clave)`: no hay operación para validar el enlace ni leer el correo. Tampoco se define a qué ruta del cliente apunta el enlace ni cómo viaja el token. | #5 | valida el enlace al abrir y precarga la dirección y los teléfonos con los datos que devuelve la validación; el formulario sigue sin mostrar el correo. |
 | P-05 | ¿El backend puede distinguir en el mensaje de #5 una cuenta inactivada de un enlace vencido? Hoy van con el mismo código, y el aviso "pedí uno nuevo" no ayuda a una cuenta inactivada. | #5 | muestra el mensaje único. |
 | P-06 | Después de #5, ¿el cliente debe quedar con sesión iniciada o volver al login? CU 3.1.2 paso 12 dice "invita a iniciar sesión". | #5 | vuelve al login. |
 | P-07 | Si la especialidad requiere pase y el pedido de #17 no trae `paseId`: ¿el servidor busca el pase usable del socio (RF-09: "el sistema verifica que el socio tenga un pase") o rechaza? | #17 | siempre envía `paseId` cuando conoce el pase. |
