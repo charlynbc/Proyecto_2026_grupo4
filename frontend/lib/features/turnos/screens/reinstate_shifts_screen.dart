@@ -51,11 +51,10 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
   final _fromController = TextEditingController();
   final _toController = TextEditingController();
 
-  /// Lo elegido en «Médico» y «Especialidad», y cuál se eligió primero.
-  ReinstateSelection _selection = const ReinstateSelection();
-
-  int? get _doctorId => _selection.doctorId;
-  int? get _specialtyId => _selection.specialtyId;
+  /// Lo que hay elegido en «Médico» y «Especialidad», incluido lo que se
+  /// seleccionó solo (ver [reinstateFields]).
+  int? _doctorId;
+  int? _specialtyId;
   DateTime? _fromDate;
   DateTime? _toDate;
   List<Shift> _shifts = const [];
@@ -71,14 +70,46 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
     super.dispose();
   }
 
-  void _applyChoice(({ReinstateSelection selection, String? notice}) choice) {
-    setState(() => _selection = choice.selection);
-    final notice = choice.notice;
-    if (notice != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(notice)));
-    }
+  /// Cada pedido de búsqueda tiene su número: «Limpiar» (o una búsqueda
+  /// nueva) invalida el que está en camino y su respuesta se descarta.
+  int _generation = 0;
+
+  ReinstateFields _fields({int? doctorId, int? specialtyId}) {
+    return reinstateFields(
+      catalog: ref.read(specialtiesProvider).value ?? const [],
+      doctors: ref.read(doctorsProvider).value ?? const <Doctor>[],
+      doctorId: doctorId,
+      specialtyId: specialtyId,
+    );
+  }
+
+  /// Se eligió algo en un desplegable: se guarda lo elegido junto con lo que
+  /// quedó seleccionado solo en el otro.
+  void _choose({int? doctorId, int? specialtyId}) {
+    final fields = _fields(doctorId: doctorId, specialtyId: specialtyId);
+    setState(() {
+      _doctorId = fields.doctorId;
+      _specialtyId = fields.specialtyId;
+    });
+  }
+
+  /// Deja la pantalla como recién abierta: sin médico, especialidad ni
+  /// fechas, sin bloqueos y sin resultados ni mensajes de una búsqueda
+  /// anterior.
+  void _clear() {
+    _generation++;
+    _fromController.clear();
+    _toController.clear();
+    setState(() {
+      _doctorId = null;
+      _specialtyId = null;
+      _fromDate = null;
+      _toDate = null;
+      _shifts = const [];
+      _selected.clear();
+      _loading = false;
+      _notice = null;
+    });
   }
 
   Future<void> _search() async {
@@ -109,6 +140,7 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
       return;
     }
     final requestFrom = from.isBefore(today) ? today : from;
+    final generation = ++_generation;
     setState(() {
       _loading = true;
       _notice = null;
@@ -135,7 +167,7 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
         if (!page.hasNext || page.items.isEmpty) break;
         pageNumber++;
       }
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _loading = false;
         _fromDate = requestFrom;
@@ -145,7 +177,7 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
         _selected.removeWhere((id) => !_shifts.any((shift) => shift.id == id));
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _generation) return;
       setState(() {
         _loading = false;
         _shifts = const [];
@@ -264,15 +296,18 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
   Widget build(BuildContext context) {
     final doctors = ref.watch(doctorsProvider).value ?? const <Doctor>[];
     final specialties = ref.watch(specialtiesProvider).value ?? const [];
-    final doctorOptions = reinstateDoctorOptions(doctors, _selection);
-    final specialtyOptions = reinstateSpecialtyOptions(
-      specialties,
-      doctors,
-      _selection,
+    final fields = reinstateFields(
+      catalog: specialties,
+      doctors: doctors,
+      doctorId: _doctorId,
+      specialtyId: _specialtyId,
     );
     // Los desplegables toman `initialValue` solo al crearse: la clave cambia
-    // con lo elegido para que lo que se ve siga a las variables.
-    final fieldsKey = '${_selection.doctorId}-${_selection.specialtyId}';
+    // con lo elegido y con los bloqueos para que lo que se ve siga a las
+    // variables.
+    final fieldsKey =
+        '${fields.doctorId}-${fields.specialtyId}-'
+        '${fields.doctorLocked}-${fields.specialtyLocked}';
     return Scaffold(
       appBar: AppBar(title: const Text('Rehabilitar fechas')),
       body: CenteredContent(
@@ -284,21 +319,23 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
               key: ValueKey('reinstate-doctor-$fieldsKey'),
               child: DropdownButtonFormField<int?>(
                 key: const Key('reinstate-doctor'),
-                initialValue: doctorOptions.any((d) => d.id == _doctorId)
-                    ? _doctorId
-                    : null,
+                initialValue: fields.doctorId,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Médico'),
+                hint: const Text('Elegí'),
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('Elegí')),
-                  for (final doctor in doctorOptions)
+                  for (final doctor in fields.doctorOptions)
                     DropdownMenuItem(
                       value: doctor.id,
                       child: Text(doctor.fullName),
                     ),
                 ],
-                onChanged: (value) =>
-                    _applyChoice(chooseDoctor(doctors, _selection, value)),
+                onChanged: fields.doctorLocked
+                    ? null
+                    : (value) => _choose(
+                        doctorId: value,
+                        specialtyId: fields.specialtyId,
+                      ),
               ),
             ),
             const SizedBox(height: 12),
@@ -306,21 +343,23 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
               key: ValueKey('reinstate-specialty-$fieldsKey'),
               child: DropdownButtonFormField<int?>(
                 key: const Key('reinstate-specialty'),
-                initialValue: specialtyOptions.any((s) => s.id == _specialtyId)
-                    ? _specialtyId
-                    : null,
+                initialValue: fields.specialtyId,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Especialidad'),
+                hint: const Text('Elegí'),
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('Elegí')),
-                  for (final specialty in specialtyOptions)
+                  for (final specialty in fields.specialtyOptions)
                     DropdownMenuItem(
                       value: specialty.id,
                       child: Text(specialty.name),
                     ),
                 ],
-                onChanged: (value) =>
-                    _applyChoice(chooseSpecialty(doctors, _selection, value)),
+                onChanged: fields.specialtyLocked
+                    ? null
+                    : (value) => _choose(
+                        doctorId: fields.doctorId,
+                        specialtyId: value,
+                      ),
               ),
             ),
             const SizedBox(height: 12),
@@ -342,7 +381,22 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
               lastDate: kShiftDatePickerLastDate,
             ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _search, child: const Text('Buscar')),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: _search,
+                  icon: const Icon(Icons.search),
+                  label: const Text('Buscar'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _clear,
+                  icon: const Icon(Icons.filter_alt_off_outlined),
+                  label: const Text('Limpiar'),
+                ),
+              ],
+            ),
             const SizedBox(height: 16),
             if (_loading)
               const Padding(

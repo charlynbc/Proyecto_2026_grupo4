@@ -3,6 +3,7 @@ import 'package:agenda_medica/core/fakes/fake_shift_database.dart';
 import 'package:agenda_medica/core/utils/ui_date.dart';
 import 'package:agenda_medica/core/utils/uruguay_time.dart';
 import 'package:agenda_medica/features/auth/models/user_role.dart';
+import 'package:agenda_medica/features/especialidades/models/specialty.dart';
 import 'package:agenda_medica/features/especialidades/providers/specialty_repository_provider.dart';
 import 'package:agenda_medica/features/especialidades/repositories/fake_specialty_repository.dart';
 import 'package:agenda_medica/features/turnos/models/doctor.dart';
@@ -24,12 +25,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../helpers/load_roboto.dart';
 
-const _specialtyRemoved =
-    'Se quitó la especialidad elegida porque ese médico no la atiende.';
-const _doctorRemoved =
-    'Se quitó el médico elegido porque no atiende esa especialidad.';
 const _missingFields =
     'Elegí el médico, la especialidad y las dos fechas, y volvé a buscar.';
+const _emptySearch =
+    'No hay turnos suspendidos en ese rango. Probá con otras fechas.';
 
 DateTime get _today => UruguayTime.today();
 DateTime get _inTwoWeeks => _today.add(const Duration(days: 14));
@@ -86,6 +85,14 @@ Future<_Harness> _pump(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final admin = FakeAdminDatabase();
+  // Una especialidad que ningún médico atiende: no se tiene que ofrecer.
+  admin.specialties.add(
+    Specialty(
+      id: admin.newSpecialtyId(),
+      name: 'Traumatología',
+      requiresReferral: true,
+    ),
+  );
   final db = FakeShiftDatabase(admin, seed: false);
   final repository = _Recording(
     FakeShiftRepository(db, latency: Duration.zero),
@@ -136,26 +143,28 @@ Future<void> _choose(WidgetTester tester, Key key, String option) async {
   await tester.pumpAndSettle();
 }
 
-/// Lo que ofrece el desplegable [key], en orden.
-List<String> _options(WidgetTester tester, Key key) {
-  final dropdown = tester.widget<DropdownButton<int?>>(
-    find.descendant(
-      of: find.byKey(key),
-      matching: find.byType(DropdownButton<int?>),
-    ),
-  );
-  return [for (final item in dropdown.items!) (item.child as Text).data!];
-}
-
-/// El valor que tiene el desplegable [key].
-int? _value(WidgetTester tester, Key key) => tester
-    .widget<DropdownButton<int?>>(
+DropdownButton<int?> _dropdown(WidgetTester tester, Key key) =>
+    tester.widget<DropdownButton<int?>>(
       find.descendant(
         of: find.byKey(key),
         matching: find.byType(DropdownButton<int?>),
       ),
-    )
-    .value;
+    );
+
+/// Lo que ofrece el desplegable [key], en orden (sin «Elegí», que es ayuda).
+List<String> _options(WidgetTester tester, Key key) => [
+  for (final item in _dropdown(tester, key).items!) (item.child as Text).data!,
+];
+
+/// El valor que tiene el desplegable [key].
+int? _value(WidgetTester tester, Key key) => _dropdown(tester, key).value;
+
+bool _enabled(WidgetTester tester, Key key) =>
+    _dropdown(tester, key).onChanged != null;
+
+/// «Elegí» a la vista en el desplegable: es el texto de ayuda.
+Finder _hint(Key key) =>
+    find.descendant(of: find.byKey(key), matching: find.text('Elegí'));
 
 Future<void> _typeDates(WidgetTester tester) async {
   await tester.enterText(
@@ -174,196 +183,289 @@ String _fieldText(WidgetTester tester, String label) => tester
     .controller!
     .text;
 
+Finder get _clear => find.widgetWithText(OutlinedButton, 'Limpiar');
+
+Finder get _search => find.widgetWithText(FilledButton, 'Buscar');
+
 void main() {
   setUpAll(loadRoboto);
 
-  group('sin ninguna selección', () {
-    testWidgets('cada desplegable ofrece todo su catálogo', (tester) async {
+  group('sin selección', () {
+    testWidgets('Médico ofrece todos y Especialidad solo las que algún médico '
+        'atiende, sin opción nula y con «Elegí» de ayuda', (tester) async {
       await _pump(tester);
 
       expect(_options(tester, _doctorKey), [
-        'Elegí',
         'Florencia Acosta',
         'Carla Méndez',
         'Esteban Silva',
       ]);
       expect(_options(tester, _specialtyKey), [
-        'Elegí',
         'Cardiología',
         'Dermatología',
         'Medicina General',
       ]);
+      expect(_value(tester, _doctorKey), isNull);
+      expect(_value(tester, _specialtyKey), isNull);
+      expect(_hint(_doctorKey), findsOneWidget);
+      expect(_hint(_specialtyKey), findsOneWidget);
+      expect(_enabled(tester, _doctorKey), isTrue);
+      expect(_enabled(tester, _specialtyKey), isTrue);
     });
   });
 
   group('elegir primero el médico', () {
-    testWidgets('Especialidad ofrece solo las de Florencia Acosta', (
-      tester,
-    ) async {
+    testWidgets('Florencia Acosta: Especialidad ofrece solo Dermatología y '
+        'Medicina General y no se selecciona nada solo', (tester) async {
       await _pump(tester);
 
       await _choose(tester, _doctorKey, 'Florencia Acosta');
 
       expect(_options(tester, _specialtyKey), [
-        'Elegí',
+        'Dermatología',
+        'Medicina General',
+      ]);
+      expect(_value(tester, _specialtyKey), isNull);
+      expect(_hint(_specialtyKey), findsOneWidget);
+      expect(_enabled(tester, _specialtyKey), isTrue);
+      expect(_enabled(tester, _doctorKey), isTrue);
+    });
+
+    testWidgets('Carla Méndez, con una sola especialidad: Medicina General '
+        'se selecciona sola y Especialidad queda deshabilitada', (
+      tester,
+    ) async {
+      await _pump(tester);
+
+      await _choose(tester, _doctorKey, 'Carla Méndez');
+
+      expect(_value(tester, _specialtyKey), 1);
+      expect(_enabled(tester, _specialtyKey), isFalse);
+      expect(
+        find.descendant(
+          of: find.byKey(_specialtyKey),
+          matching: find.text('Medicina General'),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('elegir primero la especialidad', () {
+    testWidgets('Medicina General: Médico ofrece solo Florencia Acosta y '
+        'Carla Méndez', (tester) async {
+      await _pump(tester);
+
+      await _choose(tester, _specialtyKey, 'Medicina General');
+
+      expect(_options(tester, _doctorKey), [
+        'Florencia Acosta',
+        'Carla Méndez',
+      ]);
+      expect(_value(tester, _doctorKey), isNull);
+      expect(_enabled(tester, _doctorKey), isTrue);
+    });
+
+    testWidgets('Cardiología: Esteban Silva se selecciona solo y Médico '
+        'queda deshabilitado', (tester) async {
+      final harness = await _pump(tester);
+
+      await _choose(tester, _specialtyKey, 'Cardiología');
+
+      expect(_value(tester, _doctorKey), harness.doctorId('Silva'));
+      expect(_enabled(tester, _doctorKey), isFalse);
+      expect(
+        find.descendant(
+          of: find.byKey(_doctorKey),
+          matching: find.text('Esteban Silva'),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('cambiar una elección ya filtrada', () {
+    testWidgets('con Florencia Acosta y Dermatología, pasar a Medicina '
+        'General sigue siendo válido, sin avisos, y el médico se conserva', (
+      tester,
+    ) async {
+      final harness = await _pump(tester);
+      await _choose(tester, _doctorKey, 'Florencia Acosta');
+      await _choose(tester, _specialtyKey, 'Dermatología');
+      expect(_enabled(tester, _doctorKey), isFalse);
+
+      await _choose(tester, _specialtyKey, 'Medicina General');
+
+      expect(find.byType(SnackBar), findsNothing);
+      expect(_value(tester, _doctorKey), harness.doctorId('Acosta'));
+      expect(_value(tester, _specialtyKey), 1);
+      expect(_enabled(tester, _doctorKey), isTrue);
+      expect(_options(tester, _doctorKey), [
+        'Florencia Acosta',
+        'Carla Méndez',
+      ]);
+    });
+
+    testWidgets('no hay más textos de limpieza automática', (tester) async {
+      await _pump(tester);
+      await _choose(tester, _doctorKey, 'Florencia Acosta');
+      await _choose(tester, _specialtyKey, 'Medicina General');
+      await _choose(tester, _doctorKey, 'Carla Méndez');
+
+      expect(
+        find.text(
+          'Se quitó la especialidad elegida porque ese médico no la atiende.',
+        ),
+        findsNothing,
+      );
+      expect(
+        find.text(
+          'Se quitó el médico elegido porque no atiende esa especialidad.',
+        ),
+        findsNothing,
+      );
+      expect(find.byType(SnackBar), findsNothing);
+    });
+  });
+
+  group('Limpiar', () {
+    testWidgets('tiene el ícono de filtros apagados, como el de Agendas', (
+      tester,
+    ) async {
+      await _pump(tester);
+
+      expect(_clear, findsOneWidget);
+      expect(find.byIcon(Icons.filter_alt_off_outlined), findsOneWidget);
+    });
+
+    testWidgets('deja todo vacío, sin bloqueos ni resultados anteriores', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await _choose(tester, _specialtyKey, 'Cardiología');
+      await _typeDates(tester);
+      await tester.tap(_search);
+      await tester.pumpAndSettle();
+      expect(find.text(_emptySearch), findsOneWidget);
+      expect(_enabled(tester, _doctorKey), isFalse);
+
+      await tester.ensureVisible(_clear);
+      await tester.tap(_clear);
+      await tester.pumpAndSettle();
+
+      expect(_value(tester, _doctorKey), isNull);
+      expect(_value(tester, _specialtyKey), isNull);
+      expect(_enabled(tester, _doctorKey), isTrue);
+      expect(_enabled(tester, _specialtyKey), isTrue);
+      expect(_fieldText(tester, 'Desde'), isEmpty);
+      expect(_fieldText(tester, 'Hasta'), isEmpty);
+      expect(find.text(_emptySearch), findsNothing);
+      expect(find.text(_missingFields), findsNothing);
+      expect(find.byType(Checkbox), findsNothing);
+      expect(_options(tester, _doctorKey), [
+        'Florencia Acosta',
+        'Carla Méndez',
+        'Esteban Silva',
+      ]);
+      expect(_options(tester, _specialtyKey), [
+        'Cardiología',
         'Dermatología',
         'Medicina General',
       ]);
     });
 
-    testWidgets('Especialidad ofrece solo la de Carla Méndez', (tester) async {
-      await _pump(tester);
-
-      await _choose(tester, _doctorKey, 'Carla Méndez');
-
-      expect(_options(tester, _specialtyKey), ['Elegí', 'Medicina General']);
-    });
-  });
-
-  group('elegir primero la especialidad', () {
-    testWidgets('Médico ofrece solo quien atiende Cardiología', (tester) async {
-      await _pump(tester);
-
-      await _choose(tester, _specialtyKey, 'Cardiología');
-
-      expect(_options(tester, _doctorKey), ['Elegí', 'Esteban Silva']);
-    });
-
-    testWidgets('Médico ofrece solo quienes atienden Medicina General', (
-      tester,
-    ) async {
-      await _pump(tester);
-
-      await _choose(tester, _specialtyKey, 'Medicina General');
-
-      expect(_options(tester, _doctorKey), [
-        'Elegí',
-        'Florencia Acosta',
-        'Carla Méndez',
-      ]);
-    });
-  });
-
-  group('gana lo último que se eligió', () {
-    testWidgets('al cambiar a un médico que no tiene esa especialidad se '
-        'quita solo la especialidad, con aviso, y las fechas siguen', (
-      tester,
-    ) async {
+    testWidgets('después de limpiar se puede volver a elegir cualquier '
+        'cosa', (tester) async {
       await _pump(tester);
       await _choose(tester, _doctorKey, 'Carla Méndez');
-      await _choose(tester, _specialtyKey, 'Medicina General');
-      await _typeDates(tester);
+      await tester.ensureVisible(_clear);
+      await tester.tap(_clear);
+      await tester.pumpAndSettle();
 
-      await _choose(tester, _doctorKey, 'Esteban Silva');
-
-      expect(find.text(_specialtyRemoved), findsOneWidget);
-      expect(_value(tester, _specialtyKey), isNull);
-      expect(_options(tester, _specialtyKey), ['Elegí', 'Cardiología']);
-      expect(_fieldText(tester, 'Desde'), formatUiDate(_today));
-      expect(_fieldText(tester, 'Hasta'), formatUiDate(_inTwoWeeks));
-    });
-
-    testWidgets('al cambiar a una especialidad que el médico no tiene se '
-        'quita solo el médico, con aviso, y las fechas siguen', (tester) async {
-      await _pump(tester);
-      await _choose(tester, _specialtyKey, 'Cardiología');
-      await _choose(tester, _doctorKey, 'Esteban Silva');
-      await _typeDates(tester);
-
-      await _choose(tester, _specialtyKey, 'Medicina General');
-
-      expect(find.text(_doctorRemoved), findsOneWidget);
-      expect(_value(tester, _doctorKey), isNull);
-      expect(_options(tester, _doctorKey), [
-        'Elegí',
-        'Florencia Acosta',
-        'Carla Méndez',
-      ]);
-      expect(_fieldText(tester, 'Desde'), formatUiDate(_today));
-      expect(_fieldText(tester, 'Hasta'), formatUiDate(_inTwoWeeks));
-    });
-
-    testWidgets('al cambiar a una opción compatible no se quita nada ni se '
-        'avisa', (tester) async {
-      await _pump(tester);
       await _choose(tester, _doctorKey, 'Florencia Acosta');
-      await _choose(tester, _specialtyKey, 'Medicina General');
 
-      await _choose(tester, _doctorKey, 'Carla Méndez');
-
-      expect(find.text(_specialtyRemoved), findsNothing);
-      expect(find.text(_doctorRemoved), findsNothing);
-      expect(_value(tester, _specialtyKey), isNotNull);
-      expect(_options(tester, _specialtyKey), ['Elegí', 'Medicina General']);
+      expect(_value(tester, _specialtyKey), isNull);
+      expect(_options(tester, _specialtyKey), [
+        'Dermatología',
+        'Medicina General',
+      ]);
     });
   });
 
   group('Buscar usa lo que se ve en pantalla', () {
-    testWidgets('pide con los ids de los dos desplegables', (tester) async {
+    testWidgets('pide con los ids elegidos', (tester) async {
       final harness = await _pump(tester);
       await _choose(tester, _doctorKey, 'Florencia Acosta');
       await _choose(tester, _specialtyKey, 'Dermatología');
       await _typeDates(tester);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Buscar'));
+      await tester.tap(_search);
       await tester.pumpAndSettle();
 
-      expect(harness.repository.calls, hasLength(1));
       final call = harness.repository.calls.single;
       expect(call.doctorId, harness.doctorId('Acosta'));
       expect(call.doctorId, _value(tester, _doctorKey));
       expect(call.specialtyId, 3);
-      expect(call.specialtyId, _value(tester, _specialtyKey));
     });
 
-    testWidgets('tras quitar la especialidad no busca y pide completar', (
-      tester,
-    ) async {
+    testWidgets('pide con el médico que se seleccionó solo', (tester) async {
       final harness = await _pump(tester);
-      await _choose(tester, _doctorKey, 'Carla Méndez');
-      await _choose(tester, _specialtyKey, 'Medicina General');
+      await _choose(tester, _specialtyKey, 'Cardiología');
       await _typeDates(tester);
-      await _choose(tester, _doctorKey, 'Esteban Silva');
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Buscar'));
+      await tester.tap(_search);
       await tester.pumpAndSettle();
 
-      expect(harness.repository.calls, isEmpty);
-      expect(find.text(_missingFields), findsOneWidget);
+      final call = harness.repository.calls.single;
+      expect(call.doctorId, harness.doctorId('Silva'));
+      expect(call.specialtyId, 2);
     });
 
-    testWidgets('con una combinación elegida a mano busca con esos ids', (
+    testWidgets('pide con la especialidad que se seleccionó sola', (
       tester,
     ) async {
       final harness = await _pump(tester);
-      await _choose(tester, _specialtyKey, 'Medicina General');
       await _choose(tester, _doctorKey, 'Carla Méndez');
       await _typeDates(tester);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Buscar'));
+      await tester.tap(_search);
       await tester.pumpAndSettle();
 
       final call = harness.repository.calls.single;
       expect(call.doctorId, harness.doctorId('Méndez'));
       expect(call.specialtyId, 1);
     });
+
+    testWidgets('sin médico no busca y pide completar', (tester) async {
+      final harness = await _pump(tester);
+      await _choose(tester, _specialtyKey, 'Medicina General');
+      await _typeDates(tester);
+
+      await tester.tap(_search);
+      await tester.pumpAndSettle();
+
+      expect(harness.repository.calls, isEmpty);
+      expect(find.text(_missingFields), findsOneWidget);
+    });
   });
 
   group('a 320 px con Roboto y texto al doble', () {
-    testWidgets('los desplegables y el aviso no desbordan', (tester) async {
+    testWidgets('los desplegables, también uno deshabilitado, no desbordan', (
+      tester,
+    ) async {
       await _pump(tester, size: const Size(320, 1800), textScale: 2);
       await _choose(tester, _doctorKey, 'Florencia Acosta');
-      await _choose(tester, _specialtyKey, 'Medicina General');
+      await _choose(tester, _specialtyKey, 'Dermatología');
+      expect(_enabled(tester, _doctorKey), isFalse);
 
-      await _choose(tester, _doctorKey, 'Esteban Silva');
-
-      expect(find.text(_specialtyRemoved), findsOneWidget);
       expect(tester.takeException(), isNull);
       for (final key in [_doctorKey, _specialtyKey]) {
         final rect = tester.getRect(find.byKey(key));
         expect(rect.left, greaterThanOrEqualTo(0));
         expect(rect.right, lessThanOrEqualTo(320));
       }
+      await tester.ensureVisible(_clear);
+      expect(tester.getRect(_clear).right, lessThanOrEqualTo(320));
     });
   });
 }
