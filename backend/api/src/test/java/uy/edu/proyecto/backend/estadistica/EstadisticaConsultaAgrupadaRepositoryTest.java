@@ -161,6 +161,44 @@ class EstadisticaConsultaAgrupadaRepositoryTest {
     }
 
     @Test
+    void fechaAgrupaPorElDiaDeLaConsultaYOrdenaDeMenorAMayor() {
+        String consulta = sqlDe(AgrupacionConsulta.FECHA);
+
+        assertTrue(consulta.contains("NULL::bigint AS id"));
+        assertTrue(consulta.contains("NULL::text AS nombre"));
+        assertTrue(consulta.contains("NULL::text AS apellido"));
+        assertTrue(consulta.contains("NULL::text AS ubicacion"));
+        assertTrue(consulta.contains("t.fecha AS fecha"));
+        // Sin joins de nombres: el dia sale del turno.
+        assertFalse(consulta.contains("public.especialidad"));
+        assertFalse(consulta.contains("public.persona"));
+        assertFalse(consulta.contains("public.consultorio"));
+        assertFalse(consulta.contains("public.cuenta"));
+        assertTrue(consulta.contains("GROUP BY id, nombre, apellido, ubicacion, fecha"));
+        assertTrue(consulta.endsWith("ORDER BY fecha ASC"));
+        assertFalse(consulta.contains("total DESC"));
+    }
+
+    @Test
+    void unItemDeFechaLlevaLaFechaYElIdYElNombreEnNull() throws SQLException {
+        sqlDe(AgrupacionConsulta.FECHA);
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getLong("id")).thenReturn(0L);
+        when(rs.wasNull()).thenReturn(true);
+        when(rs.getDate("fecha")).thenReturn(Date.valueOf("2026-03-05"));
+        when(rs.getLong("total")).thenReturn(2L);
+
+        EstadisticaConsultaResponse.Item item = mapeador.getValue().mapRow(rs, 0);
+
+        assertNull(item.id());
+        assertNull(item.nombre());
+        assertNull(item.apellido());
+        assertNull(item.ubicacion());
+        assertEquals(LocalDate.parse("2026-03-05"), item.fecha());
+        assertEquals(2L, item.total());
+    }
+
+    @Test
     void cadaFilaSeConvierteEnUnItemConLosSieteEstadosEnOrden() throws SQLException {
         sqlDe(AgrupacionConsulta.ESPECIALIDAD);
         ResultSet rs = mock(ResultSet.class);

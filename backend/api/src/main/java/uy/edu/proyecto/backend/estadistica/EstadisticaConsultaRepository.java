@@ -85,7 +85,11 @@ public class EstadisticaConsultaRepository {
                         "t.id_consultorio", "co.nombre", "NULL::text", "co.ubicacion", "NULL::date",
                         "JOIN public.consultorio co ON co.id_consultorio = t.id_consultorio",
                         ORDEN_POR_TOTAL);
-                default -> throw new IllegalStateException("Agrupacion sin implementar: " + agrupacion);
+                // Sin tope: a lo sumo una fila por dia calendario con consultas dentro del periodo.
+                case FECHA -> new Fragmentos(
+                        "NULL::bigint", "NULL::text", "NULL::text", "NULL::text", "t.fecha",
+                        "",
+                        "fecha ASC");
             };
         }
     }
