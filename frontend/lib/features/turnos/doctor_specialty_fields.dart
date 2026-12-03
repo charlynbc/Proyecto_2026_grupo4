@@ -1,6 +1,20 @@
 import '../especialidades/models/specialty.dart';
 import 'models/doctor.dart';
 
+/// Las especialidades que atiende al menos un médico de [doctors]: sin
+/// repetir (por id) y ordenadas por nombre sin distinguir mayúsculas. Sirve de
+/// catálogo a las pantallas que no cargan el de especialidades.
+List<Specialty> catalogFromDoctors(List<Doctor> doctors) {
+  final byId = <int, Specialty>{};
+  for (final doctor in doctors) {
+    for (final specialty in doctor.specialties) {
+      byId.putIfAbsent(specialty.id, () => specialty);
+    }
+  }
+  return byId.values.toList()
+    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+}
+
 /// El médico ejerce la especialidad [specialtyId].
 bool doctorAttends(Doctor doctor, int specialtyId) =>
     doctor.specialties.any((specialty) => specialty.id == specialtyId);

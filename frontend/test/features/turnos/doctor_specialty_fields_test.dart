@@ -176,6 +176,43 @@ void main() {
     });
   });
 
+  group('catalogFromDoctors', () {
+    List<int> ids(List<Doctor> doctors) => [
+      for (final s in catalogFromDoctors(doctors)) s.id,
+    ];
+
+    test('sin médicos no hay especialidades', () {
+      expect(catalogFromDoctors(const []), isEmpty);
+    });
+
+    test('un médico con varias especialidades las aporta todas', () {
+      // Dermatología (3) antes que Medicina General (1) por el nombre.
+      expect(ids([_florencia]), [3, 1]);
+    });
+
+    test('las repetidas entre médicos aparecen una sola vez', () {
+      expect(ids([_florencia, _carla]), [3, 1]);
+    });
+
+    test('se ordenan por nombre sin distinguir mayúsculas', () {
+      const minus = Specialty(id: 7, name: 'alergia', requiresReferral: false);
+      const doctor = Doctor(
+        id: 20,
+        firstName: 'Ana',
+        lastName: 'Rey',
+        specialties: [_general, minus, _cardio],
+      );
+
+      // alergia, Cardiología, Medicina General
+      expect(ids([doctor]), [7, 2, 1]);
+    });
+
+    test('una especialidad que ningún médico atiende no aparece', () {
+      expect(ids([_florencia, _carla, _esteban]), isNot(contains(4)));
+      expect(ids([_florencia, _carla, _esteban]), [2, 3, 1]);
+    });
+  });
+
   test('doctorAttends mira las especialidades del médico', () {
     expect(doctorAttends(_florencia, 3), isTrue);
     expect(doctorAttends(_florencia, 2), isFalse);
