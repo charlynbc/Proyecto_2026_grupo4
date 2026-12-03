@@ -20,6 +20,14 @@ List<int> carouselPrefetchOrder({required int visible, required int count}) {
   ];
 }
 
+/// El ancho, en dp, desde el cual el carrusel es "ancho": con menos se muestra
+/// solo la miniatura de cada portada y con más, la miniatura y, encima, el
+/// original apenas llega. También cambia el alto del carrusel.
+const double kCarouselOriginalMinWidth = 720;
+
+/// Si un carrusel de [width] dp de ancho es "ancho".
+bool isWideCarousel(double width) => width >= kCarouselOriginalMinWidth;
+
 /// Cuántas vueltas completas de páginas hay hacia cada lado de la inicial. El
 /// carrusel es un `PageView` con muchas páginas que repiten las novedades con
 /// módulo: así las flechas, los indicadores y el deslizado dan la vuelta con
@@ -167,7 +175,7 @@ class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
       builder: (context, constraints) {
         final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
         final height =
-            (constraints.maxWidth >= 720 ? 280.0 : 320.0) +
+            (isWideCarousel(constraints.maxWidth) ? 280.0 : 320.0) +
             (textScale > 1 ? (textScale - 1) * 180 : 0);
         return Column(
           children: [
