@@ -175,19 +175,6 @@ class _AnnouncementDetailScreenState
                     _content(context, detail, loading),
                   ],
                 ],
-                const SizedBox(height: 24),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _back,
-                    icon: const Icon(Icons.arrow_back),
-                    label: Text(
-                      widget.backToList
-                          ? 'Volver a novedades'
-                          : 'Volver al Inicio',
-                    ),
-                  ),
-                ),
               ],
             ),
           ),

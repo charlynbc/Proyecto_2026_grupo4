@@ -7,16 +7,24 @@ import '../../novedades/models/announcement.dart';
 import '../../novedades/widgets/announcement_network_image.dart';
 
 /// El orden en que se precargan las portadas: la visible, la siguiente, la
-/// anterior y las restantes de menor a mayor posición.
+/// anterior y las restantes de menor a mayor posición. El carrusel da la
+/// vuelta: la siguiente de la última es la primera y la anterior de la primera
+/// es la última.
 List<int> carouselPrefetchOrder({required int visible, required int count}) {
-  final first = [visible, visible + 1, visible - 1];
+  if (count <= 0) return const [];
+  final first = {visible, (visible + 1) % count, (visible - 1 + count) % count};
   return [
-    for (final index in first)
-      if (index >= 0 && index < count) index,
+    ...first,
     for (var index = 0; index < count; index++)
       if (!first.contains(index)) index,
   ];
 }
+
+/// Cuántas vueltas completas de páginas hay hacia cada lado de la inicial. El
+/// carrusel es un `PageView` con muchas páginas que repiten las novedades con
+/// módulo: así las flechas, los indicadores y el deslizado dan la vuelta con
+/// el mismo mecanismo, sin saltos ni casos especiales en los extremos.
+const int _kLaps = 1000;
 
 /// Una portada por novedad. No consulta ni representa su detalle.
 class AnnouncementsCarousel extends StatefulWidget {
@@ -38,8 +46,18 @@ class AnnouncementsCarousel extends StatefulWidget {
 }
 
 class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
-  final _controller = PageController();
+  /// Con más de una novedad se empieza en el medio de las páginas repetidas,
+  /// para poder ir hacia los dos lados; con una sola no hay nada que repetir.
+  late final PageController _controller = PageController(
+    initialPage: _startPage(widget.announcements.length),
+  );
+
+  /// La posición de la novedad visible (0 a cantidad - 1).
   int _index = 0;
+
+  static int _startPage(int count) => count > 1 ? count * _kLaps : 0;
+
+  static int _pageCount(int count) => count > 1 ? count * _kLaps * 2 : count;
 
   @override
   void initState() {
@@ -52,6 +70,15 @@ class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
     super.didUpdateWidget(oldWidget);
     if (!listEquals(_coverUrls(oldWidget), _coverUrls(widget))) {
       _prefetchAllAfterFrame();
+    }
+    if (oldWidget.announcements.length != widget.announcements.length) {
+      // Otra cantidad de novedades: se vuelve a la primera, en el medio.
+      _index = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _controller.hasClients) {
+          _controller.jumpToPage(_startPage(widget.announcements.length));
+        }
+      });
     }
   }
 
@@ -111,11 +138,26 @@ class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
     super.dispose();
   }
 
-  void _goTo(int index) => _controller.animateToPage(
-    index,
-    duration: const Duration(milliseconds: 250),
-    curve: Curves.easeOut,
-  );
+  static const _duration = Duration(milliseconds: 250);
+
+  /// Va a la novedad [index] sin dar la vuelta: se mueve la distancia que la
+  /// separa de la visible, hacia adelante o hacia atrás.
+  void _goTo(int index) {
+    final current = _controller.page?.round() ?? _startPage(_count);
+    _controller.animateToPage(
+      current + (index - _index),
+      duration: _duration,
+      curve: Curves.easeOut,
+    );
+  }
+
+  int get _count => widget.announcements.length;
+
+  void _next() =>
+      _controller.nextPage(duration: _duration, curve: Curves.easeOut);
+
+  void _previous() =>
+      _controller.previousPage(duration: _duration, curve: Curves.easeOut);
 
   @override
   Widget build(BuildContext context) {
@@ -137,13 +179,16 @@ class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
                     borderRadius: BorderRadius.circular(16),
                     child: PageView.builder(
                       controller: _controller,
-                      itemCount: count,
-                      onPageChanged: (index) => setState(() => _index = index),
-                      itemBuilder: (context, index) => _AnnouncementCard(
-                        announcement: widget.announcements[index],
-                        onOpen: () =>
-                            widget.onOpen(widget.announcements[index].id),
-                      ),
+                      itemCount: _pageCount(count),
+                      onPageChanged: (page) =>
+                          setState(() => _index = page % count),
+                      itemBuilder: (context, page) {
+                        final announcement = widget.announcements[page % count];
+                        return _AnnouncementCard(
+                          announcement: announcement,
+                          onOpen: () => widget.onOpen(announcement.id),
+                        );
+                      },
                     ),
                   ),
                   if (count > 1) ...[
@@ -155,14 +200,8 @@ class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.white.withValues(alpha: 0.95),
                           foregroundColor: colors.primary,
-                          disabledBackgroundColor: Colors.white.withValues(
-                            alpha: 0.65,
-                          ),
-                          disabledForegroundColor: colors.primary.withValues(
-                            alpha: 0.4,
-                          ),
                         ),
-                        onPressed: _index > 0 ? () => _goTo(_index - 1) : null,
+                        onPressed: _previous,
                         icon: const Icon(Icons.chevron_left),
                       ),
                     ),
@@ -174,16 +213,8 @@ class _AnnouncementsCarouselState extends State<AnnouncementsCarousel> {
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.white.withValues(alpha: 0.95),
                           foregroundColor: colors.primary,
-                          disabledBackgroundColor: Colors.white.withValues(
-                            alpha: 0.65,
-                          ),
-                          disabledForegroundColor: colors.primary.withValues(
-                            alpha: 0.4,
-                          ),
                         ),
-                        onPressed: _index < count - 1
-                            ? () => _goTo(_index + 1)
-                            : null,
+                        onPressed: _next,
                         icon: const Icon(Icons.chevron_right),
                       ),
                     ),
