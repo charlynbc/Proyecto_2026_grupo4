@@ -32,8 +32,8 @@ class SpecialtyStatisticsTab extends ConsumerStatefulWidget {
       _SpecialtyStatisticsTabState();
 }
 
-class _SpecialtyStatisticsTabState
-    extends ConsumerState<SpecialtyStatisticsTab> {
+class _SpecialtyStatisticsTabState extends ConsumerState<SpecialtyStatisticsTab>
+    with AutomaticKeepAliveClientMixin<SpecialtyStatisticsTab> {
   final _fromController = TextEditingController();
   final _toController = TextEditingController();
 
@@ -120,8 +120,14 @@ class _SpecialtyStatisticsTabState
     _fetch(from, to);
   }
 
+  /// Se conserva el State al cambiar de pestaña: no se pierden el período ni
+  /// los filtros, y no se vuelve a pedir al servidor.
+  @override
+  bool get wantKeepAlive => true;
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final demand = _demand;
     return CenteredContent(
       maxWidth: 720,

@@ -29,7 +29,8 @@ class AbsenceStatisticsTab extends ConsumerStatefulWidget {
       _AbsenceStatisticsTabState();
 }
 
-class _AbsenceStatisticsTabState extends ConsumerState<AbsenceStatisticsTab> {
+class _AbsenceStatisticsTabState extends ConsumerState<AbsenceStatisticsTab>
+    with AutomaticKeepAliveClientMixin<AbsenceStatisticsTab> {
   final _fromController = TextEditingController();
   final _toController = TextEditingController();
 
@@ -127,8 +128,14 @@ class _AbsenceStatisticsTabState extends ConsumerState<AbsenceStatisticsTab> {
     _fetch(_chosenFrom, _chosenTo);
   }
 
+  /// Se conserva el State al cambiar de pestaña: no se pierden el período ni
+  /// los filtros, y no se vuelve a pedir al servidor.
+  @override
+  bool get wantKeepAlive => true;
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final result = _result;
     return CenteredContent(
       maxWidth: 720,

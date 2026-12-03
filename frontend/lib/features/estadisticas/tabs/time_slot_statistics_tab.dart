@@ -21,7 +21,8 @@ class TimeSlotStatisticsTab extends ConsumerStatefulWidget {
       _TimeSlotStatisticsTabState();
 }
 
-class _TimeSlotStatisticsTabState extends ConsumerState<TimeSlotStatisticsTab> {
+class _TimeSlotStatisticsTabState extends ConsumerState<TimeSlotStatisticsTab>
+    with AutomaticKeepAliveClientMixin<TimeSlotStatisticsTab> {
   final fromController = TextEditingController();
   final toController = TextEditingController();
   DateTime? from, to, requestedFrom, requestedTo;
@@ -92,8 +93,14 @@ class _TimeSlotStatisticsTabState extends ConsumerState<TimeSlotStatisticsTab> {
     fetch(from, to);
   }
 
+  /// Se conserva el State al cambiar de pestaña: no se pierden el período ni
+  /// los filtros, y no se vuelve a pedir al servidor.
+  @override
+  bool get wantKeepAlive => true;
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final specialties = ref.watch(specialtiesProvider);
     return CenteredContent(
       maxWidth: 720,
