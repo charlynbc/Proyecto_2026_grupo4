@@ -113,25 +113,33 @@ public class PrimerIngresoRepository {
         );
     }
 
-    /** Consulta las mismas condiciones que activarConEnlace, sin consumir ni bloquear. */
-    public boolean existeEnlaceVigente(String tokenHash) {
-        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
-                """
-                SELECT EXISTS (
-                    SELECT 1
-                    FROM public.enlace_cuenta e
-                    JOIN public.cuenta c ON c.id_cuenta = e.id_cuenta
-                    WHERE e.token_hash = ?
-                      AND e.tipo = 'PRIMER_INGRESO'
-                      AND e.usado_en IS NULL
-                      AND e.vence_en > CURRENT_TIMESTAMP
-                      AND c.habilitada = TRUE
-                      AND c.primer_ingreso_completado = FALSE
+    /**
+     * Consulta las mismas condiciones que activarConEnlace, sin consumir ni
+     * bloquear, y devuelve los datos de contacto de la cuenta. Vacio si el
+     * enlace no existe, vencio, ya se uso o la cuenta no esta pendiente.
+     */
+    public Optional<DatosContactoEnlaceResponse> buscarContactoDeEnlaceVigente(String tokenHash) {
+        return jdbcTemplate.query(
+                        """
+                        SELECT c.telefono_1, c.telefono_2, c.direccion
+                        FROM public.enlace_cuenta e
+                        JOIN public.cuenta c ON c.id_cuenta = e.id_cuenta
+                        WHERE e.token_hash = ?
+                          AND e.tipo = 'PRIMER_INGRESO'
+                          AND e.usado_en IS NULL
+                          AND e.vence_en > CURRENT_TIMESTAMP
+                          AND c.habilitada = TRUE
+                          AND c.primer_ingreso_completado = FALSE
+                        """,
+                        (rs, rowNum) -> new DatosContactoEnlaceResponse(
+                                rs.getString("telefono_1"),
+                                rs.getString("telefono_2"),
+                                rs.getString("direccion")
+                        ),
+                        tokenHash
                 )
-                """,
-                Boolean.class,
-                tokenHash
-        ));
+                .stream()
+                .findFirst();
     }
 
     public Optional<CuentaActivadaResponse> activarConEnlace(

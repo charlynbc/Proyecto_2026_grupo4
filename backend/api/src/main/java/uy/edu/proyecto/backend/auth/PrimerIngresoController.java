@@ -1,5 +1,6 @@
 package uy.edu.proyecto.backend.auth;
 
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,11 +25,12 @@ public class PrimerIngresoController {
     }
 
     @PostMapping("/validar")
-    public ResponseEntity<Void> validar(
+    public ResponseEntity<DatosContactoEnlaceResponse> validar(
             @RequestBody(required = false) ValidarEnlaceRequest request
     ) {
-        service.validarEnlace(request);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(service.validarEnlace(request));
     }
 
     @PostMapping("/completar")

@@ -15,8 +15,8 @@ final firstLoginLinkCheckProvider = FutureProvider.autoDispose
         final repository = await ref.read(
           firstLoginLinkRepositoryProvider.future,
         );
-        await repository.validateLink(token: token);
-        return const LinkCheck.valid();
+        final contact = await repository.validateLink(token: token);
+        return LinkCheck.valid(contact: contact);
       } on InvalidActivationLinkException catch (e) {
         return LinkCheck.invalid(e.message);
       } catch (_) {

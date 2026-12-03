@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -36,6 +37,11 @@ class ValidacionEnlacesIT extends BaseIntegracionIT {
         if (flujo.equals("recuperacion")) {
             assertEquals(200, login(ciSocio1, "SOCIO").estado());
         }
+        if (flujo.equals("primer-ingreso")) {
+            jdbc.update("UPDATE cuenta SET telefono_1 = '099111222',"
+                    + " telefono_2 = '098333444', direccion = 'Av. Italia 1234'"
+                    + " WHERE id_cuenta = ?", idSocioNuevo);
+        }
         String token = solicitar(flujo);
         var antes = estado();
         int correos = capturaEnlaces.cantidad() + capturaEnlaces.cantidadRecuperaciones();
@@ -43,7 +49,14 @@ class ValidacionEnlacesIT extends BaseIntegracionIT {
         for (int i = 0; i < 3; i++) {
             Respuesta respuesta = validar(flujo, token);
             assertEquals(200, respuesta.estado(), respuesta.cuerpo());
-            assertEquals("", respuesta.cuerpo());
+            if (flujo.equals("primer-ingreso")) {
+                assertEquals("099111222", respuesta.json().path("telefono1").asString());
+                assertEquals("098333444", respuesta.json().path("telefono2").asString());
+                assertEquals("Av. Italia 1234", respuesta.json().path("direccion").asString());
+                assertEquals(3, respuesta.json().size());
+            } else {
+                assertEquals("", respuesta.cuerpo());
+            }
             assertTrue(respuesta.cabeceras().firstValue("cache-control")
                     .orElse("").contains("no-store"));
         }
@@ -128,6 +141,46 @@ class ValidacionEnlacesIT extends BaseIntegracionIT {
         assertInvalido(completar(flujo, anterior));
         assertEquals(200, validar(flujo, nuevo).estado());
         assertEquals(200, completar(flujo, nuevo).estado());
+    }
+
+    @Test
+    void elSocioCargadoPorCargaMasivaVeLosDatosQueCargoElAdministrador() {
+        String ciNuevo = ci(5000101);
+        String csv = "ci,nombre,apellido,fecha_nacimiento,correo,telefono_1,"
+                + "telefono_2,direccion,rol,especialidades\n"
+                + ciNuevo + ",Rosa,Melia,1991-04-12,rosa@ejemplo.invalid,"
+                + "099111222,098333444,Av. Italia 1234,SOCIO,\n";
+        assertEquals(200, postMultipart("/api/usuarios/importaciones/confirmar",
+                tokenEmpleado(ciAdmin), "usuarios.csv", csv).estado());
+        assertEquals(202, post("/api/auth/primer-ingreso/solicitar", null,
+                "{\"ci\":\"%s\",\"acceso\":\"SOCIO\"}".formatted(ciNuevo)).estado());
+
+        Respuesta respuesta = validar("primer-ingreso", capturaEnlaces.ultimo().token());
+
+        assertEquals(200, respuesta.estado(), respuesta.cuerpo());
+        assertEquals("099111222", respuesta.json().path("telefono1").asString());
+        assertEquals("098333444", respuesta.json().path("telefono2").asString());
+        assertEquals("Av. Italia 1234", respuesta.json().path("direccion").asString());
+    }
+
+    @Test
+    void sinTelefono2NiDireccionEnLaCargaMasivaLlegaNull() {
+        String ciNuevo = ci(5000102);
+        String csv = "ci,nombre,apellido,fecha_nacimiento,correo,telefono_1,"
+                + "telefono_2,direccion,rol,especialidades\n"
+                + ciNuevo + ",Rosa,Melia,1991-04-12,rosa@ejemplo.invalid,"
+                + "099111222,,,SOCIO,\n";
+        assertEquals(200, postMultipart("/api/usuarios/importaciones/confirmar",
+                tokenEmpleado(ciAdmin), "usuarios.csv", csv).estado());
+        assertEquals(202, post("/api/auth/primer-ingreso/solicitar", null,
+                "{\"ci\":\"%s\",\"acceso\":\"SOCIO\"}".formatted(ciNuevo)).estado());
+
+        Respuesta respuesta = validar("primer-ingreso", capturaEnlaces.ultimo().token());
+
+        assertEquals(200, respuesta.estado(), respuesta.cuerpo());
+        assertEquals("099111222", respuesta.json().path("telefono1").asString());
+        assertTrue(respuesta.json().path("telefono2").isNull());
+        assertTrue(respuesta.json().path("direccion").isNull());
     }
 
     private String solicitar(String flujo) {
