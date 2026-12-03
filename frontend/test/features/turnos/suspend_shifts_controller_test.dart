@@ -292,6 +292,91 @@ void main() {
     });
   });
 
+  group('reset', () {
+    test('vuelve al estado inicial completo, con la observacion', () async {
+      await s.readyToConfirm(observation: 'aviso');
+      expect(s.state.filter, isNotNull);
+      expect(s.state.selectedIds, {7, 9});
+      expect(s.state.preview, isNotNull);
+      expect(s.state.observation, 'aviso');
+
+      s.notifier.reset();
+
+      expect(s.state.filter, isNull);
+      expect(s.state.selectedIds, isEmpty);
+      expect(s.state.observation, '');
+      expect(s.state.phase, SuspendPhase.idle);
+      expect(s.state.preview, isNull);
+      expect(s.state.previewedIds, isNull);
+      expect(s.state.error, isNull);
+      expect(s.state.result, isNull);
+    });
+
+    test('descarta el resultado de una suspension anterior', () async {
+      await s.readyToConfirm();
+      await s.notifier.confirm();
+      expect(s.state.result, isNotNull);
+
+      s.notifier.reset();
+
+      expect(s.state.result, isNull);
+    });
+
+    test('cierra la escucha de las fechas candidatas', () async {
+      s.notifier.setFilter(s.filter());
+      await s.settle();
+      // El filtro efectivo (con "desde" ajustado a hoy) es el que se escucha.
+      final filter = s.state.filter!;
+      expect(s.container.exists(suspensionCandidatesProvider(filter)), isTrue);
+
+      s.notifier.reset();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(s.container.exists(suspensionCandidatesProvider(filter)), isFalse);
+    });
+
+    test('se ignora con la vista previa en curso', () async {
+      final held = await _holdPreview(s);
+      final filterBefore = s.state.filter;
+
+      s.notifier.reset();
+
+      expect(s.state.phase, SuspendPhase.previewing);
+      expect(s.state.filter, filterBefore);
+      expect(s.state.selectedIds, {9});
+
+      s.repository.previewGate!.complete();
+      await held.pending;
+    });
+
+    test('se ignora con la confirmacion en curso', () async {
+      final held = await _holdConfirm(s);
+
+      s.notifier.reset();
+
+      expect(s.state.phase, SuspendPhase.confirming);
+      expect(s.state.filter, isNotNull);
+      expect(s.state.selectedIds, {7, 9});
+
+      s.repository.suspendGate!.complete();
+      await held.pending;
+    });
+
+    test('despues de reset, setFilter funciona de nuevo', () async {
+      s.notifier.setFilter(s.filter());
+      await s.settle();
+      s.notifier.toggleSelection(7);
+      s.notifier.reset();
+
+      s.notifier.setFilter(s.filter(toDate: DateTime.utc(2026, 12, 16)));
+      await s.settle();
+      s.notifier.toggleSelection(9);
+
+      expect(s.state.filter!.toDate, DateTime.utc(2026, 12, 16));
+      expect(s.state.selectedIds, {9});
+    });
+  });
+
   group('seleccion', () {
     test('toggleSelection elige y deselige', () {
       s.notifier.toggleSelection(7);

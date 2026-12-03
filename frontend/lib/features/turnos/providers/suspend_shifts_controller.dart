@@ -108,6 +108,17 @@ class SuspendShiftsController extends Notifier<SuspendShiftsState> {
     }, fireImmediately: true);
   }
 
+  /// Deja la pantalla como recién abierta: sin filtro, selección, vista previa,
+  /// error, resultado ni observación. Con la vista previa o la confirmación en
+  /// curso no hace nada, por la misma razón que [setFilter].
+  void reset() {
+    if (state.phase != SuspendPhase.idle) return;
+    _lastAction = null;
+    _candidates?.close();
+    _candidates = null;
+    state = const SuspendShiftsState();
+  }
+
   /// Saca de la selección los ids que ya no están entre los [candidates].
   void _retainOnly(List<Shift> candidates) {
     final available = {for (final shift in candidates) shift.id};
