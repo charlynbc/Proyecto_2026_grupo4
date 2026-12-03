@@ -527,7 +527,7 @@ void main() {
         'HISTORIA_ACTUALIZADA',
         'Historia clínica actualizada',
         null,
-        'Tu historia clínica fue actualizada.',
+        'Se agregó a tu historia clínica la consulta de Cardiología del 14/10/2026 con Marta Rodríguez.',
         DateTime.utc(2026, 10, 17, 15),
       );
       await _pump(tester, _one([historia]), router: _router());
@@ -553,7 +553,7 @@ void main() {
         'HISTORIA_ACTUALIZADA',
         'Historia clínica actualizada',
         9110,
-        'Tu historia clínica fue actualizada.',
+        'Se agregó a tu historia clínica la consulta de Cardiología del 14/10/2026 con Marta Rodríguez.',
         createdAt,
       );
       final router = _router();
@@ -580,7 +580,7 @@ void main() {
         'HISTORIA_ACTUALIZADA',
         'Historia clínica actualizada',
         9110,
-        'Tu historia clínica fue actualizada.',
+        'Se agregó a tu historia clínica la consulta de Cardiología del 14/10/2026 con Marta Rodríguez.',
         createdAt,
         atencionId: 4100,
       );

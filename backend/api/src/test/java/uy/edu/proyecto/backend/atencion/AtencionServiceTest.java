@@ -37,6 +37,10 @@ class AtencionServiceTest {
     private static final Long CONSULTA_ID = 9001L;
     private static final Long SOCIO_ID = 91L;
     private static final LocalDate HOY = LocalDate.of(2026, 10, 20);
+    // La consulta de prueba es de hoy, de Cardiología, con Marta Rodríguez.
+    private static final String CUERPO_HISTORIA =
+            "Se agregó a tu historia clínica la consulta de Cardiología del 20/10/2026"
+                    + " con Marta Rodríguez.";
     private static final OffsetDateTime AHORA =
             OffsetDateTime.parse("2026-10-20T09:41:00-03:00");
     private static final Clock RELOJ = Clock.fixed(
@@ -86,7 +90,7 @@ class AtencionServiceTest {
         verify(repository, never()).crearAtencion(
                 any(), any(), any(), any(), any(), any()
         );
-        verify(repository, never()).crearNotificacionHistoriaActualizada(any());
+        verify(repository, never()).crearNotificacionHistoriaActualizada(any(), any());
         verifyNoInteractions(envios);
     }
 
@@ -115,7 +119,8 @@ class AtencionServiceTest {
                 MEDICO_ID,
                 AHORA
         )).thenReturn(true);
-        when(repository.crearNotificacionHistoriaActualizada(CONSULTA_ID)).thenReturn(7002L);
+        when(repository.crearNotificacionHistoriaActualizada(CONSULTA_ID, CUERPO_HISTORIA))
+                .thenReturn(7002L);
 
         ResultadoConsultaResponse response = service.registrarResultado(
                 MEDICO_ID,
@@ -138,7 +143,7 @@ class AtencionServiceTest {
         assertEquals(HOY.plusDays(90), response.pases().getFirst().venceEl());
         verify(repository).registrarAtendida(CONSULTA_ID, MEDICO_ID, AHORA);
         org.mockito.InOrder orden = org.mockito.Mockito.inOrder(repository, envios);
-        orden.verify(repository).crearNotificacionHistoriaActualizada(CONSULTA_ID);
+        orden.verify(repository).crearNotificacionHistoriaActualizada(CONSULTA_ID, CUERPO_HISTORIA);
         orden.verify(envios).solicitar(7002L, SOCIO_ID);
     }
 
@@ -245,7 +250,10 @@ class AtencionServiceTest {
                         "AGENDADA",
                         HOY,
                         "12345678",
-                        "12345678"
+                        "12345678",
+                        "Cardiología",
+                        "Marta",
+                        "Rodríguez"
                 )));
 
         ApiException conflicto = assertThrows(
@@ -313,7 +321,10 @@ class AtencionServiceTest {
                 estado,
                 fecha,
                 "34567894",
-                "23456789"
+                "23456789",
+                "Cardiología",
+                "Marta",
+                "Rodríguez"
         );
     }
 }

@@ -145,9 +145,30 @@ class CorreccionUsuarioServiceTest {
 
         assertEquals(HttpStatus.CONFLICT, error.getStatus());
         assertEquals("CI_EN_USO", error.getCode());
+        assertEquals("Ya existe una persona registrada con esa cédula", error.getMessage());
         verify(repository, never()).actualizarPersona(
                 anyString(), anyString(), anyString(), anyString(),
                 org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void rechazaCiDeOtraPersonaSiLaBaseDetectaElDuplicadoAlActualizar() {
+        when(repository.bloquearCuentaCompleta(10L))
+                .thenReturn(Optional.of(cuentaSocio()));
+        when(repository.existePersona("34567894")).thenReturn(false);
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DuplicateKeyException("dup"))
+                .when(repository).actualizarPersona(
+                        anyString(), anyString(), anyString(), anyString(),
+                        org.mockito.ArgumentMatchers.any());
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> service.corregir(10L,
+                        new CorreccionUsuarioRequest(
+                                "34567894", null, null, null, null, null, null, null, null)));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        assertEquals("CI_EN_USO", error.getCode());
+        assertEquals("Ya existe una persona registrada con esa cédula", error.getMessage());
     }
 
     @Test

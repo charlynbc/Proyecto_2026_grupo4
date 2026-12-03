@@ -158,7 +158,12 @@ void main() {
     for (final s in linked()) {
       final n = s.notification;
       final e = byId[n.consultaId]!;
-      for (final part in [e.date, e.time, 'número ${e.number}', e.specialty]) {
+      // El aviso de historia clínica actualizada no repite el horario ni el
+      // número: solo la especialidad, la fecha y el médico, como el servidor.
+      final parts = n.type == 'HISTORIA_ACTUALIZADA'
+          ? [e.date, e.specialty]
+          : [e.date, e.time, 'número ${e.number}', e.specialty];
+      for (final part in parts) {
         expect(n.content, contains(part), reason: 'aviso ${n.id}: $part');
       }
     }
@@ -197,8 +202,8 @@ void main() {
     );
     expect(
       content('HISTORIA_ACTUALIZADA'),
-      'Tu historia clínica fue actualizada tras tu consulta de Medicina '
-      'General del 15/10/2026. Horario: 14:00 - 14:30 (número 3).',
+      'Se agregó a tu historia clínica la consulta de Medicina General del '
+      '15/10/2026 con Carla Méndez.',
     );
   });
 

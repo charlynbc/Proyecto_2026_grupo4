@@ -98,6 +98,10 @@ class _Env {
 }
 
 void main() {
+  // El listado pide de nuevo al volver a verse: necesita el enlace con el
+  // ciclo de vida de la aplicación.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test(
     'los pasos: sin archivo, con archivo, previsualizado y terminado',
     () async {

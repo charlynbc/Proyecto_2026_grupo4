@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../models/activation_contact.dart';
 import '../providers/first_login_controllers.dart';
 import '../providers/first_login_link_check_provider.dart';
 import '../repositories/first_login_repository.dart';
@@ -12,6 +13,8 @@ import '../widgets/credential_fields.dart';
 /// Activación de la cuenta, a la que llega el enlace del correo
 /// (`/primer-ingreso?token=...`). RF-02, CU 3.1.2 pasos 9 a 12.
 ///
+/// Dirección y teléfonos vienen precargados con lo que cargó la institución
+/// (la respuesta de validar el enlace); se pueden corregir antes de activar.
 /// El correo registrado no se edita (y el contrato no tiene una llamada para
 /// leerlo, P-04): se aclara en pantalla pero no se muestra la dirección.
 class FirstLoginActivationScreen extends ConsumerStatefulWidget {
@@ -65,6 +68,18 @@ class _FirstLoginActivationScreenState
     return null;
   }
 
+  /// Rellena cada campo con lo que ya está guardado, solo si sigue vacío: lo
+  /// que la persona ya escribió no se pisa.
+  void _prefill(ActivationContact contact) {
+    void fill(TextEditingController controller, String? value) {
+      if (controller.text.isEmpty && value != null) controller.text = value;
+    }
+
+    fill(_addressController, contact.address);
+    fill(_phone1Controller, contact.phone1);
+    fill(_phone2Controller, contact.phone2);
+  }
+
   Future<void> _submit() async {
     setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -116,6 +131,12 @@ class _FirstLoginActivationScreenState
         final access = state.access?.queryValue ?? 'socio';
         context.go('/login?acceso=$access&activada=1');
       }
+    });
+    // Los datos guardados se cargan una vez, cuando llegan: no en cada
+    // reconstrucción, para no volver a llenar lo que la persona borró.
+    ref.listen(firstLoginLinkCheckProvider(widget.token), (_, next) {
+      final contact = next.value?.contact;
+      if (contact != null) _prefill(contact);
     });
     final state = ref.watch(firstLoginActivationControllerProvider);
     // Se pregunta una sola vez, al abrir, si el enlace todavía sirve. Solo un

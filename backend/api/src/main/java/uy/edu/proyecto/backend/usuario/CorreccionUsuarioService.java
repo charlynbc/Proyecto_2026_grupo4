@@ -108,7 +108,7 @@ public class CorreccionUsuarioService {
             throw new ApiException(
                     HttpStatus.CONFLICT,
                     "CI_EN_USO",
-                    "Ya existe una persona registrada con esa CI"
+                    "Ya existe una persona registrada con esa cédula"
             );
         }
 
@@ -130,7 +130,7 @@ public class CorreccionUsuarioService {
                 throw new ApiException(
                         HttpStatus.CONFLICT,
                         "CI_EN_USO",
-                        "Ya existe una persona registrada con esa CI"
+                        "Ya existe una persona registrada con esa cédula"
                 );
             }
         }
@@ -172,10 +172,10 @@ public class CorreccionUsuarioService {
             List<Long> actuales
     ) {
         if (!actual.rol().equals("MEDICO")) {
-            throw validacion("Las especialidades solo corresponden a medicos");
+            throw validacion("Las especialidades solo corresponden a médicos");
         }
         if (nuevas.isEmpty()) {
-            throw validacion("Un medico requiere al menos una especialidad");
+            throw validacion("Un médico requiere al menos una especialidad");
         }
         if (nuevas.stream().anyMatch(id -> id == null || id <= 0)) {
             throw validacion("Los identificadores de especialidad deben ser positivos");
@@ -186,7 +186,7 @@ public class CorreccionUsuarioService {
         }
         if (repository.especialidadesExistentes(normalizadas).size()
                 != normalizadas.size()) {
-            throw validacion("Una o mas especialidades no existen");
+            throw validacion("Una o más especialidades no existen");
         }
 
         LocalDate hoy = LocalDate.now(clock);
@@ -237,7 +237,7 @@ public class CorreccionUsuarioService {
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.BAD_REQUEST,
                         "CI_INVALIDA",
-                        "La CI no es valida"
+                        "La cédula no es válida"
                 ));
     }
 
@@ -284,7 +284,7 @@ public class CorreccionUsuarioService {
         String normalizado = correo.trim().toLowerCase();
         if (normalizado.isBlank() || normalizado.length() > 254
                 || !CORREO.matcher(normalizado).matches()) {
-            throw validacion("El correo no tiene un formato valido");
+            throw validacion("El correo no tiene un formato válido");
         }
         return normalizado;
     }

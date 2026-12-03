@@ -197,7 +197,7 @@ class UsuarioImportacionServiceTest {
                 .thenThrow(new ApiException(
                         HttpStatus.CONFLICT,
                         "SOCIO_DUPLICADO",
-                        "La CI ya tiene una cuenta de socio"
+                        "La cédula ya tiene una cuenta de socio"
                 ));
 
         var resultado = service.confirmar(encabezado() + filaSocio(4000008));
@@ -205,7 +205,7 @@ class UsuarioImportacionServiceTest {
         assertEquals(1, resultado.total());
         assertEquals(0, resultado.importadas());
         assertEquals(1, resultado.rechazadas());
-        assertEquals("La CI ya tiene una cuenta de socio",
+        assertEquals("La cédula ya tiene una cuenta de socio",
                 resultado.errores().get(0).error());
     }
 

@@ -11,6 +11,7 @@ import 'package:agenda_medica/features/auth/providers/session_provider.dart';
 import 'package:agenda_medica/features/auth/repositories/fake_auth_repository.dart';
 import 'package:agenda_medica/features/auth/repositories/fake_first_login_repository.dart';
 import 'package:agenda_medica/features/auth/repositories/fake_password_recovery_repository.dart';
+import 'package:agenda_medica/features/auth/models/activation_contact.dart';
 import 'package:agenda_medica/features/auth/repositories/first_login_link_repository.dart';
 import 'package:agenda_medica/features/auth/repositories/password_recovery_link_repository.dart';
 import 'package:flutter/material.dart';
@@ -18,26 +19,48 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
-/// Un validador de enlaces que anota los tokens que recibe. Sirve para los
-/// dos flujos: tiene la misma firma en las dos interfaces. Falla con [error]
-/// si se indica; con [gate] puesto, espera a que se complete.
-class RecordingLinkRepository
-    implements PasswordRecoveryLinkRepository, FirstLoginLinkRepository {
-  RecordingLinkRepository({this.error});
+/// Lo común de los dos validadores de enlaces de prueba: anota los tokens que
+/// recibe, falla con [error] si se indica y, con [gate] puesto, espera a que
+/// se complete.
+abstract class RecordingLink {
+  RecordingLink({this.error});
 
   Object? error;
   Completer<void>? gate;
   final List<String> tokens = [];
 
-  @override
-  Future<void> validateLink({required String token}) async {
+  Future<void> record(String token) async {
     tokens.add(token);
     await gate?.future;
     if (error != null) throw error!;
   }
 }
 
-List<Override> _overrides(RecordingLinkRepository link) => [
+/// El validador del enlace de recuperación: no devuelve nada.
+class RecordingRecoveryLink extends RecordingLink
+    implements PasswordRecoveryLinkRepository {
+  RecordingRecoveryLink({super.error});
+
+  @override
+  Future<void> validateLink({required String token}) => record(token);
+}
+
+/// El validador del enlace de primer ingreso: devuelve [contact], que puede
+/// ser `null` (un servidor que responde 200 sin cuerpo).
+class RecordingFirstLoginLink extends RecordingLink
+    implements FirstLoginLinkRepository {
+  RecordingFirstLoginLink({super.error, this.contact});
+
+  ActivationContact? contact;
+
+  @override
+  Future<ActivationContact?> validateLink({required String token}) async {
+    await record(token);
+    return contact;
+  }
+}
+
+List<Override> _overrides(RecordingLink link) => [
   useFakesProvider.overrideWithValue(true),
   employeeAccessAvailableProvider.overrideWithValue(true),
   firstLoginRepositoryProvider.overrideWith(
@@ -46,8 +69,16 @@ List<Override> _overrides(RecordingLinkRepository link) => [
   passwordRecoveryRepositoryProvider.overrideWith(
     (ref) async => FakePasswordRecoveryRepository(latency: Duration.zero),
   ),
-  passwordRecoveryLinkRepositoryProvider.overrideWith((ref) async => link),
-  firstLoginLinkRepositoryProvider.overrideWith((ref) async => link),
+  // Cada flujo usa su doble; el otro queda con uno que no falla ni anota nada
+  // que le importe a la prueba.
+  passwordRecoveryLinkRepositoryProvider.overrideWith(
+    (ref) async =>
+        link is RecordingRecoveryLink ? link : RecordingRecoveryLink(),
+  ),
+  firstLoginLinkRepositoryProvider.overrideWith(
+    (ref) async =>
+        link is RecordingFirstLoginLink ? link : RecordingFirstLoginLink(),
+  ),
 ];
 
 /// Monta la app completa (router real) con [link] como validador de los dos
@@ -55,7 +86,7 @@ List<Override> _overrides(RecordingLinkRepository link) => [
 /// helper vive acá.
 Future<ProviderContainer> pumpLinkApp(
   WidgetTester tester, {
-  required RecordingLinkRepository link,
+  required RecordingLink link,
   Size size = const Size(900, 1800),
 }) async {
   tester.view.physicalSize = size;
@@ -94,7 +125,7 @@ Future<ProviderContainer> pumpLinkApp(
 Future<void> pumpLinkScreen(
   WidgetTester tester,
   Widget screen, {
-  required RecordingLinkRepository link,
+  required RecordingLink link,
   Size size = const Size(900, 1800),
 }) async {
   tester.view.physicalSize = size;

@@ -65,7 +65,9 @@ class DebugPushScreen extends ConsumerWidget {
               onPressed: () => service.simulateForeground(
                 const ForegroundPushMessage(
                   title: 'Historia clínica actualizada',
-                  body: 'Tu historia clínica fue actualizada.',
+                  body:
+                      'Se agregó a tu historia clínica la consulta de '
+                      'Cardiología del 03/11/2026 con Marta Rodríguez.',
                   tap: PushTap(
                     type: 'HISTORIA_ACTUALIZADA',
                     notificationId: 15002,

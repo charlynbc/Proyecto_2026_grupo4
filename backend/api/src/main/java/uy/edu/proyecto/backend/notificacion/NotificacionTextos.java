@@ -22,10 +22,6 @@ public final class NotificacionTextos {
             "RECORDATORIO", "Recordatorio de consulta"
     );
 
-    /** El aviso de historia clinica nunca lleva datos clinicos: es una regla de privacidad. */
-    public static final String CUERPO_HISTORIA_ACTUALIZADA =
-            "Tu historia clínica fue actualizada.";
-
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -57,6 +53,21 @@ public final class NotificacionTextos {
         return "Tu consulta de " + especialidad + " con " + medico
                 + " quedó agendada para el " + fecha(fecha)
                 + " a las " + hora(hora) + ".";
+    }
+
+    /**
+     * Aviso de historia clinica actualizada: dice a que consulta corresponde
+     * (especialidad, fecha dd/mm/aaaa y medico, como el de agenda). Nunca lleva
+     * datos clinicos (afeccion, tratamiento ni observaciones): es una regla de
+     * privacidad; la especialidad, la fecha y el medico no lo son.
+     */
+    public static String cuerpoHistoriaActualizada(
+            String especialidad,
+            String medico,
+            LocalDate fecha
+    ) {
+        return "Se agregó a tu historia clínica la consulta de " + especialidad
+                + " del " + fecha(fecha) + " con " + medico + ".";
     }
 
     /**

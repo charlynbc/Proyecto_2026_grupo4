@@ -112,7 +112,7 @@ class CargaMasivaUsuariosIT extends BaseIntegracionIT {
         assertEquals(200, r.estado(), r.cuerpo());
         assertEquals(0, r.json().path("importadas").asInt());
         assertEquals(1, r.json().path("rechazadas").asInt());
-        assertEquals("La CI no es valida",
+        assertEquals("La cédula no es válida",
                 r.json().path("errores").get(0).path("error").asString());
         assertEquals(0, jdbc.queryForObject(
                 "SELECT count(*) FROM cuenta WHERE ci = '12345670'",

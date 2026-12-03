@@ -61,6 +61,7 @@ class ScheduleEntry {
     required this.clinic,
     required this.status,
     required this.arrivedAt,
+    this.cancelable,
   });
 
   /// Un estado desconocido, una hora o un instante mal formados tiran
@@ -79,6 +80,7 @@ class ScheduleEntry {
     arrivedAt: json['llegadaEn'] == null
         ? null
         : _parseInstant(json['llegadaEn'] as String),
+    cancelable: json['cancelable'] as bool?,
   );
 
   final int appointmentId;
@@ -97,6 +99,12 @@ class ScheduleEntry {
 
   /// Cuándo avisó su llegada, o `null` si no la registró ese día.
   final DateTime? arrivedAt;
+
+  /// `cancelable` del servidor: si esta consulta se puede cancelar ahora, con
+  /// su plazo (configurable) y su reloj. `null` si el servidor no lo manda; en
+  /// ese caso el cliente no sabe del plazo y ofrece cancelar (el `409` del
+  /// servidor sigue protegiendo).
+  final bool? cancelable;
 
   String get startTime => formatMinutes(startMinutes);
 

@@ -98,16 +98,16 @@ Future<void> _fail(WidgetTester tester, _Gate gate, int index) async {
 void main() {
   group('orden de la precarga del carrusel', () {
     // La visible, la siguiente, la anterior y las restantes de menor a mayor.
-    test('con la primera visible', () {
-      expect(carouselPrefetchOrder(visible: 0, count: 5), [0, 1, 2, 3, 4]);
+    test('con la primera visible, la anterior es la última (la vuelta)', () {
+      expect(carouselPrefetchOrder(visible: 0, count: 5), [0, 1, 4, 2, 3]);
     });
 
     test('con una del medio visible', () {
       expect(carouselPrefetchOrder(visible: 2, count: 5), [2, 3, 1, 0, 4]);
     });
 
-    test('con la última visible', () {
-      expect(carouselPrefetchOrder(visible: 4, count: 5), [4, 3, 0, 1, 2]);
+    test('con la última visible, la siguiente es la primera (la vuelta)', () {
+      expect(carouselPrefetchOrder(visible: 4, count: 5), [4, 0, 3, 1, 2]);
     });
 
     test('con tres portadas y la del medio visible', () {

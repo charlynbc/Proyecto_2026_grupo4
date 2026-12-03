@@ -6,6 +6,7 @@ import 'package:agenda_medica/features/especialidades/providers/specialty_search
 import 'package:agenda_medica/features/especialidades/providers/specialty_search_repository_provider.dart';
 import 'package:agenda_medica/features/especialidades/repositories/specialty_search_repository.dart';
 import 'package:agenda_medica/features/especialidades/repositories/fake_specialty_search_repository.dart';
+import 'package:agenda_medica/features/especialidades/specialty_sorting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -51,6 +52,8 @@ ProviderContainer _mount(_RecordingRepository repository) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('orden inmediato y sentido local', () {
     late FakeAdminDatabase db;
     late _RecordingFakeRepository repository;
@@ -74,25 +77,22 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      container.listen(
-        specialtySearchResultsProvider,
-        (_, _) {},
-        onError: (_, _) {},
-      );
+      container.listen(specialtySearchProvider, (_, _) {}, onError: (_, _) {});
     });
 
     Future<void> loadResults() async {
       await container.pump();
       await container.read(specialtySearchProvider.future);
       await container.pump();
-      expect(container.read(specialtySearchResultsProvider).hasError, isFalse);
-      expect(container.read(specialtySearchResultsProvider).isLoading, isFalse);
+      expect(container.read(specialtySearchProvider).hasError, isFalse);
+      expect(container.read(specialtySearchProvider).isLoading, isFalse);
     }
 
-    Iterable<String> displayedNames() => container
-        .read(specialtySearchResultsProvider)
-        .requireValue
-        .map((item) => item.name);
+    // Lo que muestra la pantalla: la respuesta con el sentido aplicado.
+    Iterable<String> displayedNames() => sortSpecialties(
+      container.read(specialtySearchProvider).requireValue,
+      ascending: container.read(specialtyFiltersControllerProvider).ascending,
+    ).map((item) => item.name);
 
     test(
       'sortBy consulta inmediatamente conservando nombre y pase aplicados',

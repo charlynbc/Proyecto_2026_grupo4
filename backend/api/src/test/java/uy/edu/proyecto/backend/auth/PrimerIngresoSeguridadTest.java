@@ -4,7 +4,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,14 +50,37 @@ class PrimerIngresoSeguridadTest {
     }
 
     @Test
-    void validarEnlaceEsPublicoYResponde200SinCuerpo() throws Exception {
+    void validarEnlaceEsPublicoYResponde200ConLosDatosDeContacto() throws Exception {
+        when(service.validarEnlace(new ValidarEnlaceRequest("token")))
+                .thenReturn(new DatosContactoEnlaceResponse(
+                        "099111222", "098333444", "Av. Italia 1234"));
+
         mockMvc.perform(post("/api/auth/primer-ingreso/validar")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"token\":\"token\"}"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(""));
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.telefono1").value("099111222"))
+                .andExpect(jsonPath("$.telefono2").value("098333444"))
+                .andExpect(jsonPath("$.direccion").value("Av. Italia 1234"));
 
         verify(service).validarEnlace(new ValidarEnlaceRequest("token"));
+    }
+
+    @Test
+    void validarEnlaceDevuelveNullEnTelefono2YDireccionSinOmitirLosCampos() throws Exception {
+        when(service.validarEnlace(new ValidarEnlaceRequest("token")))
+                .thenReturn(new DatosContactoEnlaceResponse("099111222", null, null));
+
+        mockMvc.perform(post("/api/auth/primer-ingreso/validar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"token\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.telefono1").value("099111222"))
+                .andExpect(jsonPath("$.telefono2").hasJsonPath())
+                .andExpect(jsonPath("$.telefono2").isEmpty())
+                .andExpect(jsonPath("$.direccion").hasJsonPath())
+                .andExpect(jsonPath("$.direccion").isEmpty());
     }
 
     @Test

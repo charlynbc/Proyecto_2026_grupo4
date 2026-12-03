@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 class RecuperacionIT extends BaseIntegracionIT {
 
     private static final String MENSAJE_PUBLICO =
-            "Si su cédula se encuentra registrada, se le ha enviado un correo electrónico con las instrucciones.";
+            "Si tu cédula está registrada, te enviamos un correo electrónico con las instrucciones.";
 
     private Respuesta solicitar(String ci, String acceso) {
         return post("/api/auth/recuperacion/solicitar", null,
