@@ -218,7 +218,7 @@ class EstadisticaSeguridadTest {
         }
         estados.put("AGENDADA", 3L);
         estados.put("CANCELADA_SOCIO", 1L);
-        when(consultaService.calcular("2026-03-01", "2026-03-31")).thenReturn(
+        when(consultaService.calcular("2026-03-01", "2026-03-31", null)).thenReturn(
                 new EstadisticaConsultaResponse(
                         LocalDate.parse("2026-03-01"), LocalDate.parse("2026-03-31"),
                         estados, 4, 1, java.math.BigDecimal.valueOf(25.00), "25 %"));
@@ -233,9 +233,27 @@ class EstadisticaSeguridadTest {
                 .andExpect(jsonPath("$.porcentajeCancelacion").value(25.0))
                 .andExpect(jsonPath("$.porcentajeCancelacionTexto").value("25 %"))
                 .andExpect(jsonPath("$.socio").doesNotExist())
+                .andExpect(jsonPath("$.agruparPor").doesNotExist())
                 .andExpect(jsonPath("$.items").doesNotExist());
 
         verifyNoInteractions(service, turnoService);
+    }
+
+    @Test
+    void rf41ElControladorPasaAgruparPorTalComoLlegaAlServicio() throws Exception {
+        EstadisticaConsultaResponse vacia = new EstadisticaConsultaResponse(
+                LocalDate.parse("2026-03-01"), LocalDate.parse("2026-03-31"),
+                java.util.Map.of(), 0, 0, null, "Sin datos");
+        when(consultaService.calcular(any(), any(), any())).thenReturn(vacia);
+
+        mockMvc.perform(get(RUTA_CONSULTAS + "?desde=2026-03-01&hasta=2026-03-31&agruparPor=medico")
+                        .with(rol("ADMINISTRADOR")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get(RUTA_CONSULTAS + "?desde=2026-03-01&hasta=2026-03-31").with(rol("ADMINISTRADOR")))
+                .andExpect(status().isOk());
+
+        verify(consultaService).calcular("2026-03-01", "2026-03-31", "medico");
+        verify(consultaService).calcular("2026-03-01", "2026-03-31", null);
     }
 
     @Test
@@ -257,7 +275,7 @@ class EstadisticaSeguridadTest {
 
     @Test
     void rf41FechasInvalidasSeTraducenA400ConCodigoValidacion() throws Exception {
-        when(consultaService.calcular(any(), any())).thenThrow(new ApiException(
+        when(consultaService.calcular(any(), any(), any())).thenThrow(new ApiException(
                 HttpStatus.BAD_REQUEST, "VALIDACION", "desde debe tener formato YYYY-MM-DD"));
 
         mockMvc.perform(get(RUTA_CONSULTAS + "?desde=ayer").with(rol("ADMINISTRADOR")))

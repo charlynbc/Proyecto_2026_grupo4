@@ -63,9 +63,10 @@ public class EstadisticaController {
     @GetMapping("/consultas")
     public EstadisticaConsultaResponse porConsulta(
             @RequestParam(required = false) String desde,
-            @RequestParam(required = false) String hasta
+            @RequestParam(required = false) String hasta,
+            @RequestParam(required = false) String agruparPor
     ) {
-        return consultas.calcular(desde, hasta);
+        return consultas.calcular(desde, hasta, agruparPor);
     }
 
     @GetMapping("/turnos")

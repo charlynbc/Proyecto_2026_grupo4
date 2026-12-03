@@ -43,6 +43,20 @@ class EstadisticaConsultaServiceTest {
     }
 
     @Test
+    void sinAgruparPorLaRespuestaEsLaDeSiempreYElDeDosArgumentosDelegaEnElDeTres() {
+        LocalDate desde = LocalDate.parse("2026-10-01");
+        LocalDate hasta = LocalDate.parse("2026-10-31");
+        when(repository.contarPorEstado(desde, hasta, LocalDate.parse("2026-10-15"))).thenReturn(Map.of());
+
+        EstadisticaConsultaResponse conTres = servicioA("2026-10-15T12:00:00Z").calcular(null, null, null);
+        EstadisticaConsultaResponse conDos = servicioA("2026-10-15T12:00:00Z").calcular(null, null);
+
+        assertEquals(conDos, conTres);
+        assertNull(conTres.agruparPor());
+        assertNull(conTres.items());
+    }
+
+    @Test
     void elDiaDeHoySeCalculaEnMontevideoYNoEnUtc() {
         // 2026-11-01T01:30Z sigue siendo 31 de octubre en Montevideo: ese dia aun no termino.
         when(repository.contarPorEstado(
