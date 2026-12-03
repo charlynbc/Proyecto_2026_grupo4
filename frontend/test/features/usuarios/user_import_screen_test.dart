@@ -179,18 +179,18 @@ const _previewTitles = {
 };
 
 const _previewErrors = {
-  4: 'La CI no es valida',
-  5: 'La CI ya tiene una cuenta de socio',
-  7: 'La CI ya tiene una cuenta de empleado habilitada',
-  8: 'La CI ya esta registrada con otros datos personales',
+  4: 'La cédula no es válida',
+  5: 'La cédula ya tiene una cuenta de socio',
+  7: 'La cédula ya tiene una cuenta de empleado habilitada',
+  8: 'La cédula ya está registrada con otros datos personales',
   9: 'Especialidad desconocida: Oncología',
-  10: 'El correo no tiene un formato valido',
-  11: 'Fila repetida (misma CI y rol). Primera aparición válida en fila 2',
+  10: 'El correo no tiene un formato válido',
+  11: 'Fila repetida (misma cédula y rol). Primera aparición válida en fila 2',
   12: 'fecha_nacimiento debe tener formato aaaa-mm-dd',
 };
 
 const _confirmErrors = {
-  4: 'La CI no es valida',
+  4: 'La cédula no es válida',
   5: 'Esa cédula ya tiene una cuenta de socio.',
   7:
       'Esa cédula ya tiene una cuenta de empleado habilitada o pendiente de '
@@ -200,8 +200,8 @@ const _confirmErrors = {
       'nacimiento. Corregí primero esos datos del padrón y volvé a '
       'intentar.',
   9: 'Especialidad desconocida: Oncología',
-  10: 'El correo no tiene un formato valido',
-  11: 'Fila repetida (misma CI y rol). Primera aparición válida en fila 2',
+  10: 'El correo no tiene un formato válido',
+  11: 'Fila repetida (misma cédula y rol). Primera aparición válida en fila 2',
   12: 'fecha_nacimiento debe tener formato aaaa-mm-dd',
 };
 

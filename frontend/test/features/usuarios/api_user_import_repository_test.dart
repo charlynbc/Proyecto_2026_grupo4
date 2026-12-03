@@ -85,7 +85,7 @@ final _badCi = _row(
   firstName: 'Sara',
   lastName: 'Lima',
   role: 'SOCIO',
-  error: 'La CI no es valida',
+  error: 'La cédula no es válida',
 );
 
 void main() {
@@ -159,7 +159,7 @@ void main() {
       expect(malformed.lastName, isNull);
       expect(malformed.role, isNull);
       expect(malformed.error, 'La fila debe tener exactamente 10 columnas.');
-      expect(preview.errors.last.error, 'La CI no es valida');
+      expect(preview.errors.last.error, 'La cédula no es válida');
     },
   );
 

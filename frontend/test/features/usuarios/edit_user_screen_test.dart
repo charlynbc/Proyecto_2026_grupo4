@@ -472,7 +472,7 @@ void main() {
     ) async {
       await _pump(tester, 1);
       final notice = find.text(
-        'La CI es un dato de la persona: el cambio vale para todas sus cuentas.',
+        'La cédula es un dato de la persona: el cambio vale para todas sus cuentas.',
       );
       expect(notice, findsNothing);
 

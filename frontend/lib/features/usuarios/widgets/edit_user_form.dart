@@ -325,7 +325,7 @@ class _EditUserFormState extends ConsumerState<EditUserForm> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                'La CI es un dato de la persona: el cambio vale para todas '
+                'La cédula es un dato de la persona: el cambio vale para todas '
                 'sus cuentas.',
                 key: const Key('edit-user-ci-notice'),
                 style: Theme.of(context).textTheme.bodySmall,
