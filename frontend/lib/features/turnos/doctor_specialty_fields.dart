@@ -14,8 +14,8 @@ bool doctorAttends(Doctor doctor, int specialtyId) =>
 /// a partir de lo que hay elegido en el otro, esa opción se selecciona sola y
 /// el desplegable se bloquea. Con la pantalla recién abierta no se bloquea
 /// nada. La única forma de volver atrás es «Limpiar».
-class ReinstateFields {
-  const ReinstateFields({
+class DoctorSpecialtyFields {
+  const DoctorSpecialtyFields({
     required this.doctorOptions,
     required this.specialtyOptions,
     required this.doctorId,
@@ -34,7 +34,7 @@ class ReinstateFields {
 
 /// Los médicos que ofrece «Médico»: todos, o solo los que atienden
 /// [specialtyId] si hay una elegida.
-List<Doctor> reinstateDoctorOptions(List<Doctor> doctors, int? specialtyId) {
+List<Doctor> doctorOptionsFor(List<Doctor> doctors, int? specialtyId) {
   if (specialtyId == null) return doctors;
   return [
     for (final doctor in doctors)
@@ -44,7 +44,7 @@ List<Doctor> reinstateDoctorOptions(List<Doctor> doctors, int? specialtyId) {
 
 /// Las especialidades que ofrece «Especialidad»: las de [doctorId] si hay un
 /// médico elegido; si no, solo las que al menos un médico atiende.
-List<Specialty> reinstateSpecialtyOptions(
+List<Specialty> specialtyOptionsFor(
   List<Specialty> catalog,
   List<Doctor> doctors,
   int? doctorId,
@@ -65,7 +65,7 @@ List<Specialty> reinstateSpecialtyOptions(
 /// Resuelve lo que se ve a partir de lo elegido ([doctorId] y [specialtyId]):
 /// descarta lo que ya no existe, selecciona solo la única opción que quede y
 /// calcula los bloqueos.
-ReinstateFields reinstateFields({
+DoctorSpecialtyFields doctorSpecialtyFields({
   required List<Specialty> catalog,
   required List<Doctor> doctors,
   int? doctorId,
@@ -75,19 +75,19 @@ ReinstateFields reinstateFields({
   var specialty = catalog.any((s) => s.id == specialtyId) ? specialtyId : null;
 
   // A «Médico» le queda una sola opción por la especialidad elegida.
-  final byDoctors = reinstateDoctorOptions(doctors, specialty);
+  final byDoctors = doctorOptionsFor(doctors, specialty);
   if (specialty != null && doctor == null && byDoctors.length == 1) {
     doctor = byDoctors.single.id;
   }
   // A «Especialidad» le queda una sola opción por el médico elegido.
-  final bySpecialties = reinstateSpecialtyOptions(catalog, doctors, doctor);
+  final bySpecialties = specialtyOptionsFor(catalog, doctors, doctor);
   if (doctor != null && specialty == null && bySpecialties.length == 1) {
     specialty = bySpecialties.single.id;
   }
 
-  final doctorOptions = reinstateDoctorOptions(doctors, specialty);
-  final specialtyOptions = reinstateSpecialtyOptions(catalog, doctors, doctor);
-  return ReinstateFields(
+  final doctorOptions = doctorOptionsFor(doctors, specialty);
+  final specialtyOptions = specialtyOptionsFor(catalog, doctors, doctor);
+  return DoctorSpecialtyFields(
     doctorOptions: doctorOptions,
     specialtyOptions: specialtyOptions,
     doctorId: doctor,

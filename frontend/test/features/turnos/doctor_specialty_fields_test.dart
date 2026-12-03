@@ -1,6 +1,6 @@
 import 'package:agenda_medica/features/especialidades/models/specialty.dart';
 import 'package:agenda_medica/features/turnos/models/doctor.dart';
-import 'package:agenda_medica/features/turnos/reinstate_options.dart';
+import 'package:agenda_medica/features/turnos/doctor_specialty_fields.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _general = Specialty(
@@ -37,18 +37,19 @@ const _florencia = Doctor(
 
 const _doctors = [_florencia, _carla, _esteban];
 
-ReinstateFields _fields({int? doctorId, int? specialtyId}) => reinstateFields(
-  catalog: _catalog,
-  doctors: _doctors,
-  doctorId: doctorId,
-  specialtyId: specialtyId,
-);
+DoctorSpecialtyFields _fields({int? doctorId, int? specialtyId}) =>
+    doctorSpecialtyFields(
+      catalog: _catalog,
+      doctors: _doctors,
+      doctorId: doctorId,
+      specialtyId: specialtyId,
+    );
 
-List<int> _doctorIds(ReinstateFields f) => [
+List<int> _doctorIds(DoctorSpecialtyFields f) => [
   for (final d in f.doctorOptions) d.id,
 ];
 
-List<int> _specialtyIds(ReinstateFields f) => [
+List<int> _specialtyIds(DoctorSpecialtyFields f) => [
   for (final s in f.specialtyOptions) s.id,
 ];
 
@@ -67,7 +68,7 @@ void main() {
     });
 
     test('con un solo médico y una sola especialidad no se bloquea nada', () {
-      final f = reinstateFields(
+      final f = doctorSpecialtyFields(
         catalog: const [_general],
         doctors: const [_carla],
       );

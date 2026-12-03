@@ -16,7 +16,7 @@ import '../models/shift_state.dart';
 import '../providers/doctors_provider.dart';
 import '../providers/reinstatement_repository_provider.dart';
 import '../providers/shift_repository_provider.dart';
-import '../reinstate_options.dart';
+import '../doctor_specialty_fields.dart';
 import '../repositories/shift_reinstatement_repository.dart';
 
 const String _cancelledAppointmentsWarning =
@@ -52,7 +52,7 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
   final _toController = TextEditingController();
 
   /// Lo que hay elegido en «Médico» y «Especialidad», incluido lo que se
-  /// seleccionó solo (ver [reinstateFields]).
+  /// seleccionó solo (ver [doctorSpecialtyFields]).
   int? _doctorId;
   int? _specialtyId;
   DateTime? _fromDate;
@@ -74,8 +74,8 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
   /// nueva) invalida el que está en camino y su respuesta se descarta.
   int _generation = 0;
 
-  ReinstateFields _fields({int? doctorId, int? specialtyId}) {
-    return reinstateFields(
+  DoctorSpecialtyFields _fields({int? doctorId, int? specialtyId}) {
+    return doctorSpecialtyFields(
       catalog: ref.read(specialtiesProvider).value ?? const [],
       doctors: ref.read(doctorsProvider).value ?? const <Doctor>[],
       doctorId: doctorId,
@@ -296,7 +296,7 @@ class _ReinstateShiftsScreenState extends ConsumerState<ReinstateShiftsScreen> {
   Widget build(BuildContext context) {
     final doctors = ref.watch(doctorsProvider).value ?? const <Doctor>[];
     final specialties = ref.watch(specialtiesProvider).value ?? const [];
-    final fields = reinstateFields(
+    final fields = doctorSpecialtyFields(
       catalog: specialties,
       doctors: doctors,
       doctorId: _doctorId,
