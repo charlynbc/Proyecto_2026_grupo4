@@ -244,6 +244,23 @@ class SupabaseAlmacenImagenesTest {
         assertEquals("/storage/v1/object/anuncios/a.png", pedidos.getFirst().ruta());
     }
 
+    /**
+     * Spring crea el bean con los tres valores de configuracion aunque la clase tenga otro constructor de paquete
+     * (el del timeout). Sin base de datos, sin red y sin el contexto completo de la aplicacion.
+     */
+    @Test
+    void springCreaElBeanConLasPropiedadesDeStorage() {
+        new org.springframework.boot.test.context.runner.ApplicationContextRunner()
+                .withUserConfiguration(SupabaseAlmacenImagenes.class)
+                .withPropertyValues("app.anuncios.storage.url=http://localhost:1",
+                        "app.anuncios.storage.key=clave-de-prueba",
+                        "app.anuncios.storage.bucket=anuncios-prueba")
+                .run(contexto -> {
+                    org.junit.jupiter.api.Assertions.assertNull(contexto.getStartupFailure());
+                    assertTrue(contexto.getBean(AlmacenImagenes.class) instanceof SupabaseAlmacenImagenes);
+                });
+    }
+
     private static void assertNoDisponible(ApiException error) {
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.getStatus());
         assertEquals("ALMACENAMIENTO_NO_DISPONIBLE", error.getCode());
