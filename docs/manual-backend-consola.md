@@ -211,6 +211,10 @@ En modo real dice `Creadas` en lugar de `Se crearian`. Debajo, una línea por im
 encontrado» y «No decodificables» son imágenes que hay que revisar a mano (el programa las saltea y sigue);
 «Fallos al subir» y los errores de lectura se resuelven volviendo a correr.
 
+**Si falla una consulta a la base**, el programa imprime la clase del error, el `SQLState` (5 caracteres) y solo la
+primera línea del mensaje del servidor (hasta 200 caracteres). Nunca imprime parámetros, filas, referencias de
+archivos, URLs ni claves.
+
 **Código de salida:** 0 si no hubo errores de infraestructura ni fallos al subir; 1 si los hubo (conviene volver a
 correr y revisar el informe); 2 si los argumentos o las variables de entorno son inválidos.
 

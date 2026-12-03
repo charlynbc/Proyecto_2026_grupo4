@@ -133,8 +133,10 @@ public final class RellenarMiniaturas {
             resultado = new RellenadorMiniaturas(dependencias.almacen(), dependencias.imagenes(), modo, limite,
                     desdeId, PAUSA_REINTENTO).ejecutar();
         } catch (RuntimeException error) {
-            // Solo la clase: el mensaje podria traer la URL de la base o del Storage.
+            // Solo la clase y, si es de SQL, el SQLState y la primera linea del servidor: el mensaje completo
+            // podria traer la URL de la base o del Storage.
             salida.println("La corrida termino con un error (" + error.getClass().getSimpleName() + ")");
+            detalleSql(error, salida);
             return SALIDA_ERRORES;
         }
         salida.print(resultado.texto());
@@ -147,6 +149,41 @@ public final class RellenarMiniaturas {
             }
         }
         return resultado.hayErrores() ? SALIDA_ERRORES : SALIDA_OK;
+    }
+
+    /** Si la causa es una excepcion de SQL, imprime su SQLState y la primera linea del mensaje del servidor. */
+    private static void detalleSql(Throwable error, PrintStream salida) {
+        String estado = null;
+        String mensaje = null;
+        Throwable actual = error;
+        for (int i = 0; actual != null && i < 10; i++, actual = actual.getCause()) {
+            if (!(actual instanceof SQLException sql)) continue;
+            if (estado == null && sql.getSQLState() != null && sql.getSQLState().matches("[0-9A-Z]{5}")) {
+                estado = sql.getSQLState();
+            }
+            if (mensaje == null) mensaje = mensajeDelServidor(sql);
+        }
+        if (estado != null) salida.println("SQLState: " + estado);
+        if (mensaje != null) salida.println("Mensaje del servidor: " + mensaje);
+    }
+
+    /**
+     * La primera linea de {@code getServerErrorMessage().getMessage()} de la excepcion del driver de PostgreSQL,
+     * cortada a 200 caracteres; null si no es de ese driver. Por reflexion porque el driver no esta en tiempo de
+     * compilacion. Nunca usa el mensaje completo de la excepcion.
+     */
+    private static String mensajeDelServidor(SQLException error) {
+        if (!error.getClass().getName().startsWith("org.postgresql.")) return null;
+        try {
+            Object servidor = error.getClass().getMethod("getServerErrorMessage").invoke(error);
+            if (servidor == null) return null;
+            Object mensaje = servidor.getClass().getMethod("getMessage").invoke(servidor);
+            if (!(mensaje instanceof String texto)) return null;
+            String primera = texto.lines().findFirst().orElse("");
+            return primera.length() > 200 ? primera.substring(0, 200) : primera;
+        } catch (ReflectiveOperationException | RuntimeException falla) {
+            return null;
+        }
     }
 
     /** El entero en {@code args[posicion]}, o null si falta, no es un numero entero o es menor que {@code minimo}. */

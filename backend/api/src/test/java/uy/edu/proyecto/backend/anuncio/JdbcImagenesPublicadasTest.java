@@ -19,6 +19,9 @@ import static org.mockito.Mockito.when;
 
 /** La consulta, con un JdbcTemplate simulado: solo lee y excluye lo que esta en la cola de borrado. */
 class JdbcImagenesPublicadasTest {
+    private static final java.util.regex.Pattern PALABRA_PEGADA =
+            java.util.regex.Pattern.compile("(?i)\\b(AND|OR)(NOT|EXISTS)\\b");
+
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final JdbcImagenesPublicadas repo = new JdbcImagenesPublicadas(jdbc);
 
@@ -45,6 +48,30 @@ class JdbcImagenesPublicadasTest {
         when(rs.getLong("id_anuncio")).thenReturn(3L);
         when(rs.getString("referencia_archivo")).thenReturn("a.png");
         assertEquals(new FilaImagen(7, 3, "a.png"), mapeador.getValue().mapRow(rs, 0));
+    }
+
+    /** Los espacios finales de un bloque de texto se descartan: el SQL no puede pegar AND con NOT EXISTS. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void pendientesNoPegaLasPalabrasAlConcatenarLosFragmentos() {
+        repo.pendientes(0L);
+
+        var sql = ArgumentCaptor.forClass(String.class);
+        verify(jdbc).query(sql.capture(), org.mockito.ArgumentMatchers.<RowMapper<FilaImagen>>any(), eq(0L));
+        String consulta = sql.getValue().replaceAll("\\s+", " ");
+        assertTrue(consulta.contains("i.id_imagen >= ? AND NOT EXISTS (SELECT 1"), consulta);
+        assertFalse(PALABRA_PEGADA.matcher(consulta).find(), consulta);
+    }
+
+    @Test
+    void sigueExistiendoNoPegaLasPalabrasAlConcatenarLosFragmentos() {
+        repo.sigueExistiendo(3L);
+
+        var sql = ArgumentCaptor.forClass(String.class);
+        verify(jdbc).queryForObject(sql.capture(), eq(Integer.class), eq(3L));
+        String consulta = sql.getValue().replaceAll("\\s+", " ");
+        assertTrue(consulta.contains("WHERE i.id_imagen = ? AND NOT EXISTS (SELECT 1"), consulta);
+        assertFalse(PALABRA_PEGADA.matcher(consulta).find(), consulta);
     }
 
     @Test
