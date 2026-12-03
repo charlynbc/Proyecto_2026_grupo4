@@ -26,7 +26,7 @@ class CorreoSenderTest {
 
     private static final CorreoMensaje MENSAJE = new CorreoMensaje(
             "ana@example.org",
-            "Activacion de cuenta",
+            "Activación de cuenta",
             "enlace?token=secreto-1"
     );
 

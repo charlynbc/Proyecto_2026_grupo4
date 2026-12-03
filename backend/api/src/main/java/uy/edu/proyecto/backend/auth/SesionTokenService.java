@@ -86,7 +86,7 @@ public class SesionTokenService {
         return new ApiException(
                 HttpStatus.UNAUTHORIZED,
                 "REFRESH_INVALIDO",
-                "La sesion no es valida"
+                "La sesión no es válida"
         );
     }
 

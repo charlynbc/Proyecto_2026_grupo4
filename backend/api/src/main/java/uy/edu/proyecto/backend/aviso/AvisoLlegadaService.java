@@ -39,7 +39,7 @@ public class AvisoLlegadaService {
         String ci = normalizarCi(ciSolicitada);
         Socio socio = repository.buscarSocioHabilitado(ci)
                 .orElseThrow(() -> noEncontrado(
-                        "No existe un socio activo con esa CI"
+                        "No existe un socio activo con esa cédula"
                 ));
         LocalDate hoy = LocalDate.now(clock);
         List<ConsultaDTO> consultas = repository.listarConsultasAgendadas(ci, hoy);
@@ -76,7 +76,7 @@ public class AvisoLlegadaService {
                 ));
         Socio socio = repository.bloquearSocioHabilitado(ci)
                 .orElseThrow(() -> noEncontrado(
-                        "No existe un socio activo con esa CI"
+                        "No existe un socio activo con esa cédula"
                 ));
 
         if (funcionario.ci().equals(socio.ci())) {
@@ -114,7 +114,7 @@ public class AvisoLlegadaService {
 
     private String normalizarCi(String valor) {
         return CiUruguaya.normalizarValida(valor)
-                .orElseThrow(() -> validacion("La CI no es válida"));
+                .orElseThrow(() -> validacion("La cédula no es válida"));
     }
 
     private ApiException validacion(String mensaje) {

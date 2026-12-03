@@ -61,7 +61,7 @@ class AuthParametrizadoTest {
                         new CambiarContrasenaRequest("Clave-Vieja-1", "abcdefghijk"), null));
 
         assertEquals("VALIDACION", error.getCode());
-        assertEquals("La contrasena nueva debe tener al menos 12 caracteres",
+        assertEquals("La contraseña nueva debe tener al menos 12 caracteres",
                 error.getMessage());
         verify(cuentaRepository, never()).bloquearCredencial(42L);
     }
@@ -154,7 +154,7 @@ class AuthParametrizadoTest {
                 servicio.completar(new CompletarRecuperacionRequest("tok", "abcdefghijk")));
 
         assertEquals("VALIDACION", error.getCode());
-        assertEquals("La contrasena debe tener al menos 12 caracteres", error.getMessage());
+        assertEquals("La contraseña debe tener al menos 12 caracteres", error.getMessage());
         verify(recuperacion, never()).completarConEnlace(any(), any());
     }
 

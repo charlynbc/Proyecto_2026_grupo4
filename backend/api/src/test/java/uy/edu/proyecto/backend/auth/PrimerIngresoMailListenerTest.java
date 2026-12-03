@@ -1,5 +1,6 @@
 package uy.edu.proyecto.backend.auth;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -71,6 +72,17 @@ class PrimerIngresoMailListenerTest {
                 "https://app.example.org/primer-ingreso?token=token-unico"
         ));
         assertTrue(mensaje.getValue().texto().contains("vence en 24 horas"));
+    }
+
+    @Test
+    void elCorreoDelEnlaceLlevaAsuntoConTildeYTrataDeVos() {
+        listener.enviarEnlace(EVENTO);
+
+        ArgumentCaptor<CorreoMensaje> mensaje =
+                ArgumentCaptor.forClass(CorreoMensaje.class);
+        verify(sender).enviar(mensaje.capture());
+        assertEquals("Activación de cuenta", mensaje.getValue().asunto());
+        assertTrue(mensaje.getValue().texto().contains("abrí este enlace"));
     }
 
     @Test

@@ -55,7 +55,7 @@ class PrimerIngresoServiceTest {
         );
 
         assertEquals(
-                "Si su cédula se encuentra registrada, se le ha enviado un correo electrónico con las instrucciones.",
+                "Si tu cédula está registrada, te enviamos un correo electrónico con las instrucciones.",
                 response.message()
         );
 
@@ -92,7 +92,7 @@ class PrimerIngresoServiceTest {
         );
 
         assertEquals(
-                "Si su cédula se encuentra registrada, se le ha enviado un correo electrónico con las instrucciones.",
+                "Si tu cédula está registrada, te enviamos un correo electrónico con las instrucciones.",
                 response.message()
         );
         ArgumentCaptor<CuentaActivaPrimerIngresoSolicitada> event =
@@ -117,7 +117,7 @@ class PrimerIngresoServiceTest {
         );
 
         assertEquals(
-                "Si su cédula se encuentra registrada, se le ha enviado un correo electrónico con las instrucciones.",
+                "Si tu cédula está registrada, te enviamos un correo electrónico con las instrucciones.",
                 response.message()
         );
         verifyNoInteractions(eventPublisher);

@@ -22,7 +22,7 @@ import uy.edu.proyecto.backend.usuario.CiUruguaya;
 public class PrimerIngresoService {
 
     private static final String MENSAJE_SOLICITUD =
-            "Si su cédula se encuentra registrada, se le ha enviado un correo electrónico con las instrucciones.";
+            "Si tu cédula está registrada, te enviamos un correo electrónico con las instrucciones.";
     private static final String MENSAJE_ENLACE_INVALIDO =
             "El enlace ya no es válido. Pedí uno nuevo desde la pantalla de ingreso.";
     private static final Set<String> ACCESOS = Set.of("SOCIO", "EMPLEADO");
@@ -54,7 +54,7 @@ public class PrimerIngresoService {
         validarSolicitud(request);
 
         String ci = CiUruguaya.normalizarValida(request.ci())
-                .orElseThrow(() -> validacion("La CI no es valida"));
+                .orElseThrow(() -> validacion("La cédula no es válida"));
         String acceso = request.acceso().trim();
 
         var cuentaPendiente = repository.buscarCuentaPendiente(ci, acceso);
@@ -143,7 +143,7 @@ public class PrimerIngresoService {
                 || request.password().length() < parametros.contrasenaLongitudMinima()
                 || request.password().getBytes(StandardCharsets.UTF_8).length
                     > MAX_BCRYPT_PASSWORD_BYTES) {
-            throw validacion("Los datos de activacion no son validos");
+            throw validacion("Los datos de activación no son válidos");
         }
     }
 

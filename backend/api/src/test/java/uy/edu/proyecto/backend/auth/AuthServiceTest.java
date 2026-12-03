@@ -156,7 +156,7 @@ class AuthServiceTest {
         assertEquals(HttpStatus.UNAUTHORIZED, error.getStatus());
         assertEquals("CREDENCIALES_INVALIDAS", error.getCode());
         assertEquals(
-                "La cedula o la contrasena no son correctas. Revisa los datos e intenta de nuevo.",
+                "La cédula o la contraseña no son correctas. Revisá los datos e intentá de nuevo.",
                 error.getMessage()
         );
     }

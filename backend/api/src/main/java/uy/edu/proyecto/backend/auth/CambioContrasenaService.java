@@ -54,14 +54,14 @@ public class CambioContrasenaService {
                 .orElseThrow(() -> new ApiException(
                         HttpStatus.UNAUTHORIZED,
                         "NO_AUTENTICADO",
-                        "La sesion no es valida"
+                        "La sesión no es válida"
                 ));
 
         if (!passwordEncoder.matches(request.passwordActual(), hashActual)) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
                     "CONTRASENA_ACTUAL_INCORRECTA",
-                    "La contrasena actual no es correcta"
+                    "La contraseña actual no es correcta"
             );
         }
 
@@ -89,7 +89,7 @@ public class CambioContrasenaService {
                         .getBytes(StandardCharsets.UTF_8).length
                         > MAX_BCRYPT_PASSWORD_BYTES) {
             throw validacion(
-                    "La contrasena nueva debe tener al menos "
+                    "La contraseña nueva debe tener al menos "
                             + minimumPasswordLength + " caracteres"
             );
         }
