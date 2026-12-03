@@ -511,6 +511,225 @@ void main() {
     });
   });
 
+  group('renglones y fondo alternado', () {
+    /// Una tarjeta suelta (dos grupos) bajo el tema [theme].
+    Future<void> pumpCards(WidgetTester tester, {ThemeData? theme}) async {
+      tester.view.physicalSize = const Size(900, 6000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AppointmentGroupCards(
+                statistics: _grouped(AppointmentGrouping.specialty, [
+                  groupOf(id: 1, name: 'Cardiología'),
+                  groupOf(id: 2, name: 'Pediatría'),
+                ]),
+                requestedGrouping: AppointmentGrouping.specialty,
+              ),
+            ),
+          ),
+        ),
+      );
+      // Un cambio de tema se anima: se espera a que termine.
+      await tester.pumpAndSettle();
+    }
+
+    Finder dividers(int card) => find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith(
+            'stats-group-row-divider-$card-',
+          ),
+    );
+
+    Finder row(int card, int i) => find.byKey(Key('stats-group-$card-row-$i'));
+
+    Color? background(WidgetTester tester, int card, int i) =>
+        (tester.widget<Container>(row(card, i)).decoration! as BoxDecoration)
+            .color;
+
+    Color dividerColor(WidgetTester tester, int card, int i) => tester
+        .widget<Divider>(find.byKey(Key('stats-group-row-divider-$card-$i')))
+        .color!;
+
+    testWidgets('cada tarjeta tiene seis líneas, entre filas y ninguna en '
+        'los extremos', (tester) async {
+      await pumpCards(tester);
+
+      for (var card = 0; card < 2; card++) {
+        expect(dividers(card), findsNWidgets(6), reason: 'tarjeta $card');
+        expect(row(card, 0), findsOneWidget);
+        expect(row(card, 6), findsOneWidget);
+        for (var i = 1; i <= 6; i++) {
+          final line = find.byKey(Key('stats-group-row-divider-$card-$i'));
+          expect(line, findsOneWidget, reason: 'línea $i');
+          // Entre la fila i - 1 y la fila i.
+          expect(
+            tester.getTopLeft(line).dy,
+            greaterThanOrEqualTo(tester.getBottomLeft(row(card, i - 1)).dy),
+          );
+          expect(
+            tester.getBottomLeft(line).dy,
+            lessThanOrEqualTo(tester.getTopLeft(row(card, i)).dy),
+          );
+        }
+        expect(
+          find.byKey(Key('stats-group-row-divider-$card-0')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(Key('stats-group-row-divider-$card-7')),
+          findsNothing,
+        );
+      }
+    });
+
+    testWidgets('el fondo alterna: pares iguales entre sí, impares iguales '
+        'entre sí y los dos grupos distintos', (tester) async {
+      await pumpCards(tester);
+
+      for (var card = 0; card < 2; card++) {
+        final even = {
+          for (final i in [0, 2, 4, 6]) background(tester, card, i),
+        };
+        final odd = {
+          for (final i in [1, 3, 5]) background(tester, card, i),
+        };
+        expect(even, hasLength(1));
+        expect(odd, hasLength(1));
+        expect(even.single, isNot(odd.single));
+      }
+    });
+
+    testWidgets('los colores salen del colorScheme del tema', (tester) async {
+      const line = Color(0xFF123456);
+      const fill = Color(0xFFABCDEF);
+      await pumpCards(
+        tester,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3F6FB0))
+              .copyWith(outlineVariant: line, surfaceContainerHighest: fill),
+        ),
+      );
+
+      expect(dividerColor(tester, 0, 1), line);
+      expect(dividerColor(tester, 0, 6), line);
+      final shaded = background(tester, 0, 0)!;
+      expect(shaded.toARGB32() & 0x00FFFFFF, fill.toARGB32() & 0x00FFFFFF);
+      // Muy tenue: translúcido, no el color pleno.
+      expect(shaded.a, lessThan(0.6));
+      expect(shaded.a, greaterThan(0));
+    });
+
+    testWidgets('con tema oscuro las líneas y los fondos cambian', (
+      tester,
+    ) async {
+      const seed = Color(0xFF3F6FB0);
+      await pumpCards(
+        tester,
+        theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: seed)),
+      );
+      final lightLine = dividerColor(tester, 0, 1);
+      final lightFill = background(tester, 0, 0);
+
+      await pumpCards(
+        tester,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: seed,
+            brightness: Brightness.dark,
+          ),
+        ),
+      );
+
+      expect(dividerColor(tester, 0, 1), isNot(lightLine));
+      expect(background(tester, 0, 0), isNot(lightFill));
+    });
+
+    testWidgets('el número va en w600 y la etiqueta no', (tester) async {
+      await pumpCards(tester);
+
+      for (var card = 0; card < 2; card++) {
+        for (var i = 0; i < 7; i++) {
+          final texts = find.descendant(
+            of: find.byKey(Key('stats-group-$card-state-$i')),
+            matching: find.byType(Text),
+          );
+          expect(texts, findsNWidgets(2));
+          final label = tester.widget<Text>(texts.at(0));
+          final number = tester.widget<Text>(texts.at(1));
+          expect(label.data, statusLabels[i]);
+          expect(label.style?.fontWeight, isNot(FontWeight.w600));
+          expect(number.style?.fontWeight, FontWeight.w600);
+        }
+      }
+    });
+
+    testWidgets('la tarjeta sigue siendo un solo nodo de lectura, sin hijos', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpCards(tester);
+
+      final node = tester.getSemantics(_card(0));
+      const counts = [10, 30, 4, 1, 3, 1, 1];
+      final expected = StringBuffer('Cardiología, 50 consultas');
+      for (var i = 0; i < 7; i++) {
+        expected.write('. ${statusLabels[i]}: ${counts[i]}');
+      }
+      expect(node.label, expected.toString());
+      var children = 0;
+      node.visitChildren((_) {
+        children++;
+        return true;
+      });
+      expect(children, 0);
+      handle.dispose();
+    });
+
+    testWidgets('a 320 px y texto al doble no desborda con renglones', (
+      tester,
+    ) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, [
+          groupOf(id: 1, name: 'Cardiología'),
+          groupOf(id: 2, name: 'Pediatría'),
+        ]),
+      );
+      await _pump(tester, repository, size: const Size(320, 12000), scale: 2);
+      await _pick(tester, 'Especialidad');
+
+      expect(tester.takeException(), isNull);
+      expect(dividers(0), findsNWidgets(6));
+      for (var i = 0; i < 7; i++) {
+        expect(tester.getRect(row(0, i)).right, lessThanOrEqualTo(320));
+        expect(tester.getRect(row(0, i)).left, greaterThanOrEqualTo(0));
+      }
+    });
+
+    testWidgets('a 1200 px sigue habiendo dos columnas de 444 px', (
+      tester,
+    ) async {
+      final repository = _Repository(
+        (g) => _grouped(AppointmentGrouping.specialty, [
+          groupOf(id: 1, name: 'Cardiología'),
+          groupOf(id: 2, name: 'Pediatría'),
+          groupOf(id: 3, name: 'Dermatología'),
+        ]),
+      );
+      await _pump(tester, repository, size: const Size(1200, 6000));
+      await _pick(tester, 'Especialidad');
+
+      expect(tester.getTopLeft(_card(1)).dy, tester.getTopLeft(_card(0)).dy);
+      expect(tester.getSize(_card(0)).width, 444);
+      expect(tester.getSize(_card(1)).width, 444);
+      expect(tester.getTopLeft(_card(2)).dx, tester.getTopLeft(_card(0)).dx);
+    });
+  });
+
   group('por fecha con el fake', () {
     testWidgets('la primera tarjeta es el primer día y van en orden', (
       tester,

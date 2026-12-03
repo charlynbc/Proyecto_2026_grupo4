@@ -213,9 +213,32 @@ class _GroupCard extends StatelessWidget {
                 ),
                 Text(total, style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 8),
-                for (var i = 0; i < kStatisticsStatusOrder.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
+                for (var i = 0; i < kStatisticsStatusOrder.length; i++) ...[
+                  // Una línea fina entre filas, no arriba de la primera ni
+                  // debajo de la última.
+                  if (i > 0)
+                    Divider(
+                      key: Key('stats-group-row-divider-$index-$i'),
+                      height: 1,
+                      thickness: 1,
+                      color: theme.colorScheme.outlineVariant,
+                    ),
+                  // Fondo apenas distinto en las filas pares. El color sale
+                  // del tema, así que sirve en claro y en oscuro; el texto no
+                  // cambia de color y la información no depende de él.
+                  Container(
+                    key: Key('stats-group-$index-row-$i'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: i.isEven
+                          ? theme.colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.4)
+                          : null,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
                     child: Row(
                       key: Key('stats-group-$index-state-$i'),
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,10 +249,14 @@ class _GroupCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        Text('${group.counts[kStatisticsStatusOrder[i]]}'),
+                        Text(
+                          '${group.counts[kStatisticsStatusOrder[i]]}',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
                       ],
                     ),
                   ),
+                ],
               ],
             ),
           ),
