@@ -76,6 +76,11 @@ public class EstadisticaConsultaRepository {
                         "ts.id_especialidad", "e.nombre", "NULL::text", "NULL::text", "NULL::date",
                         "JOIN public.especialidad e ON e.id_especialidad = ts.id_especialidad",
                         ORDEN_POR_TOTAL);
+                case MEDICO -> new Fragmentos(
+                        "ts.id_medico", "p.nombre", "p.apellido", "NULL::text", "NULL::date",
+                        "JOIN public.cuenta m ON m.id_cuenta = ts.id_medico "
+                                + "JOIN public.persona p ON p.ci = m.ci",
+                        ORDEN_POR_TOTAL);
                 default -> throw new IllegalStateException("Agrupacion sin implementar: " + agrupacion);
             };
         }

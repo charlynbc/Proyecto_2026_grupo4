@@ -87,6 +87,45 @@ class EstadisticaConsultaAgrupadaRepositoryTest {
     }
 
     @Test
+    void medicoAgrupaPorIdDeCuentaConNombreYApellidoDeLaPersona() {
+        String consulta = sqlDe(AgrupacionConsulta.MEDICO);
+
+        assertTrue(consulta.contains("ts.id_medico AS id"));
+        assertTrue(consulta.contains("p.nombre AS nombre"));
+        assertTrue(consulta.contains("p.apellido AS apellido"));
+        assertTrue(consulta.contains("NULL::text AS ubicacion"));
+        assertTrue(consulta.contains("NULL::date AS fecha"));
+        assertTrue(consulta.contains("JOIN public.turno_semanal ts ON ts.id_turno_semanal = t.id_turno_semanal"));
+        assertTrue(consulta.contains("JOIN public.cuenta m ON m.id_cuenta = ts.id_medico "
+                + "JOIN public.persona p ON p.ci = m.ci"));
+        assertFalse(consulta.contains("public.especialidad"));
+        assertFalse(consulta.contains("public.consultorio"));
+        // Solo nombre y apellido del medico: ni CI ni correo ni datos de socios.
+        assertFalse(consulta.contains("p.ci AS"));
+        assertFalse(consulta.contains("m.ci AS"));
+        assertFalse(consulta.contains("p.correo"));
+        assertTrue(consulta.contains("GROUP BY id, nombre, apellido, ubicacion, fecha"));
+        assertTrue(consulta.endsWith("ORDER BY total DESC, nombre ASC, apellido ASC NULLS LAST, id ASC"));
+    }
+
+    @Test
+    void unItemDeMedicoLlevaElApellidoYNingunOtroCampoOpcional() throws SQLException {
+        sqlDe(AgrupacionConsulta.MEDICO);
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getLong("id")).thenReturn(9L);
+        when(rs.getString("nombre")).thenReturn("Mario");
+        when(rs.getString("apellido")).thenReturn("Medina");
+
+        EstadisticaConsultaResponse.Item item = mapeador.getValue().mapRow(rs, 0);
+
+        assertEquals(9L, item.id());
+        assertEquals("Mario", item.nombre());
+        assertEquals("Medina", item.apellido());
+        assertNull(item.ubicacion());
+        assertNull(item.fecha());
+    }
+
+    @Test
     void cadaFilaSeConvierteEnUnItemConLosSieteEstadosEnOrden() throws SQLException {
         sqlDe(AgrupacionConsulta.ESPECIALIDAD);
         ResultSet rs = mock(ResultSet.class);
