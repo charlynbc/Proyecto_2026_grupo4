@@ -11,7 +11,10 @@ const _general = Specialty(
 const _cardio = Specialty(id: 2, name: 'Cardiología', requiresReferral: true);
 const _derma = Specialty(id: 3, name: 'Dermatología', requiresReferral: true);
 
-const _catalog = [_cardio, _derma, _general];
+/// Ningún médico la atiende.
+const _trauma = Specialty(id: 4, name: 'Traumatología', requiresReferral: true);
+
+const _catalog = [_cardio, _derma, _general, _trauma];
 
 const _carla = Doctor(
   id: 10,
@@ -34,237 +37,147 @@ const _florencia = Doctor(
 
 const _doctors = [_florencia, _carla, _esteban];
 
-List<int> _doctorIds(ReinstateSelection s) => [
-  for (final doctor in reinstateDoctorOptions(_doctors, s)) doctor.id,
+ReinstateFields _fields({int? doctorId, int? specialtyId}) => reinstateFields(
+  catalog: _catalog,
+  doctors: _doctors,
+  doctorId: doctorId,
+  specialtyId: specialtyId,
+);
+
+List<int> _doctorIds(ReinstateFields f) => [
+  for (final d in f.doctorOptions) d.id,
 ];
 
-List<int> _specialtyIds(ReinstateSelection s) => [
-  for (final specialty in reinstateSpecialtyOptions(_catalog, _doctors, s))
-    specialty.id,
+List<int> _specialtyIds(ReinstateFields f) => [
+  for (final s in f.specialtyOptions) s.id,
 ];
 
 void main() {
-  group('lo que ofrece cada desplegable', () {
-    test('sin ninguna selección ofrece todo el catálogo', () {
-      const s = ReinstateSelection();
+  group('sin selección', () {
+    test('Médico ofrece todos y Especialidad solo las que algún médico '
+        'atiende', () {
+      final f = _fields();
 
-      expect(_doctorIds(s), [12, 10, 11]);
-      expect(_specialtyIds(s), [2, 3, 1]);
+      expect(_doctorIds(f), [12, 10, 11]);
+      expect(_specialtyIds(f), [2, 3, 1]);
+      expect(f.doctorId, isNull);
+      expect(f.specialtyId, isNull);
+      expect(f.doctorLocked, isFalse);
+      expect(f.specialtyLocked, isFalse);
     });
 
-    test('con el médico elegido primero, la especialidad ofrece solo las '
-        'suyas y los médicos siguen completos', () {
-      const s = ReinstateSelection(
-        doctorId: 12,
-        anchor: ReinstateAnchor.doctor,
+    test('con un solo médico y una sola especialidad no se bloquea nada', () {
+      final f = reinstateFields(
+        catalog: const [_general],
+        doctors: const [_carla],
       );
 
-      expect(_specialtyIds(s), [3, 1]);
-      expect(_doctorIds(s), [12, 10, 11]);
+      expect(_doctorIds(f), [10]);
+      expect(f.doctorId, isNull);
+      expect(f.specialtyId, isNull);
+      expect(f.doctorLocked, isFalse);
+      expect(f.specialtyLocked, isFalse);
     });
 
-    test('con la especialidad elegida primero, el médico ofrece solo los que '
-        'la atienden y las especialidades siguen completas', () {
-      const s = ReinstateSelection(
-        specialtyId: 1,
-        anchor: ReinstateAnchor.specialty,
-      );
-
-      expect(_doctorIds(s), [12, 10]);
-      expect(_specialtyIds(s), [2, 3, 1]);
-    });
-
-    test('con médico y especialidad, el que se eligió segundo queda filtrado '
-        'por el primero', () {
-      const doctorFirst = ReinstateSelection(
-        doctorId: 10,
-        specialtyId: 1,
-        anchor: ReinstateAnchor.doctor,
-      );
-      const specialtyFirst = ReinstateSelection(
-        doctorId: 10,
-        specialtyId: 1,
-        anchor: ReinstateAnchor.specialty,
-      );
-
-      expect(_specialtyIds(doctorFirst), [1]);
-      expect(_doctorIds(doctorFirst), [12, 10, 11]);
-      expect(_doctorIds(specialtyFirst), [12, 10]);
-      expect(_specialtyIds(specialtyFirst), [2, 3, 1]);
-    });
-
-    test('un médico sin especialidades no ofrece ninguna', () {
-      const none = Doctor(
-        id: 13,
-        firstName: 'Sin',
-        lastName: 'Especialidad',
-        specialties: [],
-      );
-      const s = ReinstateSelection(
-        doctorId: 13,
-        anchor: ReinstateAnchor.doctor,
-      );
-
-      expect(reinstateSpecialtyOptions(_catalog, const [none], s), isEmpty);
-    });
-
-    test('doctorAttends mira las especialidades del médico', () {
-      expect(doctorAttends(_florencia, 3), isTrue);
-      expect(doctorAttends(_florencia, 2), isFalse);
-      expect(doctorAttends(_carla, 1), isTrue);
+    test('una especialidad que ningún médico atiende no se ofrece', () {
+      expect(_specialtyIds(_fields()), isNot(contains(4)));
     });
   });
 
-  group('elegir un médico', () {
-    test(
-      'sin especialidad elegida solo guarda el médico y lo toma de ancla',
-      () {
-        final result = chooseDoctor(_doctors, const ReinstateSelection(), 10);
+  group('elegir primero el médico', () {
+    test('Florencia Acosta: Especialidad ofrece solo las suyas y no se '
+        'selecciona nada solo', () {
+      final f = _fields(doctorId: 12);
 
-        expect(result.selection.doctorId, 10);
-        expect(result.selection.specialtyId, isNull);
-        expect(result.selection.anchor, ReinstateAnchor.doctor);
-        expect(result.notice, isNull);
-      },
-    );
-
-    test('si la especialidad elegida es de ese médico, no se quita nada', () {
-      const before = ReinstateSelection(
-        doctorId: 12,
-        specialtyId: 1,
-        anchor: ReinstateAnchor.doctor,
-      );
-
-      final result = chooseDoctor(_doctors, before, 10);
-
-      expect(result.selection.doctorId, 10);
-      expect(result.selection.specialtyId, 1);
-      expect(result.notice, isNull);
+      expect(_specialtyIds(f), [3, 1]);
+      expect(f.doctorId, 12);
+      expect(f.specialtyId, isNull);
+      expect(f.specialtyLocked, isFalse);
+      expect(f.doctorLocked, isFalse);
     });
 
-    test('si la especialidad elegida no es de ese médico, se quita solo la '
-        'especialidad y se avisa', () {
-      const before = ReinstateSelection(
-        doctorId: 10,
-        specialtyId: 1,
-        anchor: ReinstateAnchor.doctor,
-      );
+    test('Carla Méndez, con una sola especialidad: Medicina General se '
+        'selecciona sola y Especialidad se bloquea', () {
+      final f = _fields(doctorId: 10);
 
-      final result = chooseDoctor(_doctors, before, 11);
-
-      expect(result.selection.doctorId, 11);
-      expect(result.selection.specialtyId, isNull);
-      expect(result.selection.anchor, ReinstateAnchor.doctor);
-      expect(
-        result.notice,
-        'Se quitó la especialidad elegida porque ese médico no la atiende.',
-      );
-    });
-
-    test('volver a «Elegí» quita el médico sin avisar y la especialidad pasa '
-        'a ser el ancla', () {
-      const before = ReinstateSelection(
-        doctorId: 10,
-        specialtyId: 1,
-        anchor: ReinstateAnchor.doctor,
-      );
-
-      final result = chooseDoctor(_doctors, before, null);
-
-      expect(result.selection.doctorId, isNull);
-      expect(result.selection.specialtyId, 1);
-      expect(result.selection.anchor, ReinstateAnchor.specialty);
-      expect(result.notice, isNull);
-    });
-
-    test('un médico que no está en la lista no quita la especialidad', () {
-      const before = ReinstateSelection(
-        specialtyId: 1,
-        anchor: ReinstateAnchor.specialty,
-      );
-
-      final result = chooseDoctor(_doctors, before, 99);
-
-      expect(result.selection.specialtyId, 1);
-      expect(result.notice, isNull);
+      expect(f.specialtyId, 1);
+      expect(f.specialtyLocked, isTrue);
+      expect(_specialtyIds(f), [1]);
+      // Médico sigue libre: Medicina General la atiende también Florencia.
+      expect(_doctorIds(f), [12, 10]);
+      expect(f.doctorLocked, isFalse);
     });
   });
 
-  group('elegir una especialidad', () {
-    test(
-      'sin médico elegido solo guarda la especialidad y la toma de ancla',
-      () {
-        final result = chooseSpecialty(_doctors, const ReinstateSelection(), 2);
+  group('elegir primero la especialidad', () {
+    test('Medicina General: Médico ofrece solo Florencia Acosta y Carla '
+        'Méndez, sin auto-selección', () {
+      final f = _fields(specialtyId: 1);
 
-        expect(result.selection.specialtyId, 2);
-        expect(result.selection.doctorId, isNull);
-        expect(result.selection.anchor, ReinstateAnchor.specialty);
-        expect(result.notice, isNull);
-      },
-    );
-
-    test('si el médico elegido atiende esa especialidad, no se quita nada', () {
-      const before = ReinstateSelection(
-        doctorId: 12,
-        specialtyId: 1,
-        anchor: ReinstateAnchor.specialty,
-      );
-
-      final result = chooseSpecialty(_doctors, before, 3);
-
-      expect(result.selection.doctorId, 12);
-      expect(result.selection.specialtyId, 3);
-      expect(result.notice, isNull);
+      expect(_doctorIds(f), [12, 10]);
+      expect(f.doctorId, isNull);
+      expect(f.doctorLocked, isFalse);
+      expect(_specialtyIds(f), [2, 3, 1]);
     });
 
-    test('si el médico elegido no atiende esa especialidad, se quita solo el '
-        'médico y se avisa', () {
-      const before = ReinstateSelection(
-        doctorId: 11,
-        specialtyId: 2,
-        anchor: ReinstateAnchor.specialty,
-      );
+    test('Cardiología, que atiende un solo médico: Esteban Silva se '
+        'selecciona solo y Médico se bloquea', () {
+      final f = _fields(specialtyId: 2);
 
-      final result = chooseSpecialty(_doctors, before, 1);
+      expect(f.doctorId, 11);
+      expect(f.doctorLocked, isTrue);
+      expect(_doctorIds(f), [11]);
+    });
+  });
 
-      expect(result.selection.specialtyId, 1);
-      expect(result.selection.doctorId, isNull);
-      expect(result.selection.anchor, ReinstateAnchor.specialty);
-      expect(
-        result.notice,
-        'Se quitó el médico elegido porque no atiende esa especialidad.',
-      );
+  group('cambiar una elección ya filtrada deja todo válido', () {
+    test('Florencia Acosta con Dermatología: Médico queda bloqueado porque '
+        'solo ella la atiende', () {
+      final f = _fields(doctorId: 12, specialtyId: 3);
+
+      expect(f.doctorId, 12);
+      expect(f.specialtyId, 3);
+      expect(f.doctorLocked, isTrue);
+      expect(f.specialtyLocked, isFalse);
     });
 
-    test('volver a «Elegí» quita la especialidad sin avisar y el médico pasa '
-        'a ser el ancla', () {
-      const before = ReinstateSelection(
-        doctorId: 10,
-        specialtyId: 1,
-        anchor: ReinstateAnchor.specialty,
-      );
+    test('de Dermatología a Medicina General sigue siendo válido y el '
+        'médico se conserva', () {
+      final f = _fields(doctorId: 12, specialtyId: 1);
 
-      final result = chooseSpecialty(_doctors, before, null);
-
-      expect(result.selection.specialtyId, isNull);
-      expect(result.selection.doctorId, 10);
-      expect(result.selection.anchor, ReinstateAnchor.doctor);
-      expect(result.notice, isNull);
+      expect(f.doctorId, 12);
+      expect(f.specialtyId, 1);
+      expect(_doctorIds(f), [12, 10]);
+      expect(_specialtyIds(f), [3, 1]);
+      expect(f.doctorLocked, isFalse);
+      expect(f.specialtyLocked, isFalse);
     });
 
-    test('con el ancla en el médico, elegir otra especialidad compatible no '
-        'cambia el ancla', () {
-      const before = ReinstateSelection(
-        doctorId: 12,
-        specialtyId: 1,
-        anchor: ReinstateAnchor.doctor,
-      );
-
-      final result = chooseSpecialty(_doctors, before, 3);
-
-      expect(result.selection.anchor, ReinstateAnchor.doctor);
-      expect(result.selection.doctorId, 12);
-      expect(result.selection.specialtyId, 3);
+    test('toda combinación que ofrecen las listas es una combinación real', () {
+      for (final doctor in _doctors) {
+        for (final specialty in _fields(doctorId: doctor.id).specialtyOptions) {
+          final f = _fields(doctorId: doctor.id, specialtyId: specialty.id);
+          expect(doctorAttends(doctor, specialty.id), isTrue);
+          expect(_doctorIds(f), contains(doctor.id));
+          expect(_specialtyIds(f), contains(specialty.id));
+        }
+      }
     });
+  });
+
+  group('valores que ya no existen', () {
+    test('un médico o una especialidad desconocidos se ignoran', () {
+      final f = _fields(doctorId: 99, specialtyId: 98);
+
+      expect(f.doctorId, isNull);
+      expect(f.specialtyId, isNull);
+      expect(_doctorIds(f), [12, 10, 11]);
+    });
+  });
+
+  test('doctorAttends mira las especialidades del médico', () {
+    expect(doctorAttends(_florencia, 3), isTrue);
+    expect(doctorAttends(_florencia, 2), isFalse);
+    expect(doctorAttends(_carla, 1), isTrue);
   });
 }
