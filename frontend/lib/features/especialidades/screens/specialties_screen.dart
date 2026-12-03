@@ -9,6 +9,7 @@ import '../models/specialty.dart';
 import '../providers/specialty_filters_controller.dart';
 import '../providers/specialty_search_provider.dart';
 import '../repositories/specialty_search_repository.dart';
+import '../specialty_sorting.dart';
 import '../widgets/specialty_filter_bar.dart';
 
 const String kSpecialtiesPath = '/admin/especialidades';
@@ -24,7 +25,7 @@ class SpecialtiesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final specialties = ref.watch(specialtySearchResultsProvider);
+    final specialties = ref.watch(specialtySearchProvider);
     final filters = ref.watch(specialtyFiltersControllerProvider);
     final hasFilters =
         (filters.name?.trim().isNotEmpty ?? false) ||
@@ -79,7 +80,13 @@ class SpecialtiesScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             ...specialties.when(
-              skipLoadingOnRefresh: false,
+              // Al volver a verse la pantalla queda la lista anterior mientras
+              // llega la nueva. Tras un error no: con el dato anterior guardado
+              // dentro del error, "Reintentar" no mostraría la carga. Cambiar
+              // un filtro o el orden, Buscar y Limpiar sí ocultan la lista con
+              // el indicador de carga.
+              skipLoadingOnRefresh:
+                  specialties.hasValue && !specialties.hasError,
               skipLoadingOnReload: false,
               loading: () => const [Center(child: CircularProgressIndicator())],
               error: (error, _) => [
@@ -96,19 +103,25 @@ class SpecialtiesScreen extends ConsumerWidget {
                   ),
                 ),
               ],
-              data: (items) => items.isEmpty
-                  ? [
-                      if (hasFilters)
-                        const Text(
-                          'No hay especialidades que coincidan.',
-                          key: Key('specialty-filter-empty'),
-                        )
-                      else
-                        const Text(
-                          'Todavía no hay especialidades registradas.',
-                        ),
-                    ]
-                  : [for (final item in items) _SpecialtyTile(item)],
+              data: (found) {
+                final items = sortSpecialties(
+                  found,
+                  ascending: filters.ascending,
+                );
+                return items.isEmpty
+                    ? [
+                        if (hasFilters)
+                          const Text(
+                            'No hay especialidades que coincidan.',
+                            key: Key('specialty-filter-empty'),
+                          )
+                        else
+                          const Text(
+                            'Todavía no hay especialidades registradas.',
+                          ),
+                      ]
+                    : [for (final item in items) _SpecialtyTile(item)];
+              },
             ),
           ],
         ),
