@@ -126,6 +126,41 @@ class EstadisticaConsultaAgrupadaRepositoryTest {
     }
 
     @Test
+    void consultorioAgrupaPorElConsultorioDelTurnoConNombreYUbicacion() {
+        String consulta = sqlDe(AgrupacionConsulta.CONSULTORIO);
+
+        // El consultorio donde se atiende esa fecha (turno), no el del patron semanal.
+        assertTrue(consulta.contains("t.id_consultorio AS id"));
+        assertFalse(consulta.contains("ts.id_consultorio"));
+        assertTrue(consulta.contains("co.nombre AS nombre"));
+        assertTrue(consulta.contains("NULL::text AS apellido"));
+        assertTrue(consulta.contains("co.ubicacion AS ubicacion"));
+        assertTrue(consulta.contains("NULL::date AS fecha"));
+        assertTrue(consulta.contains("JOIN public.consultorio co ON co.id_consultorio = t.id_consultorio"));
+        assertFalse(consulta.contains("public.especialidad"));
+        assertFalse(consulta.contains("public.persona"));
+        assertTrue(consulta.contains("GROUP BY id, nombre, apellido, ubicacion, fecha"));
+        assertTrue(consulta.endsWith("ORDER BY total DESC, nombre ASC, apellido ASC NULLS LAST, id ASC"));
+    }
+
+    @Test
+    void unItemDeConsultorioLlevaLaUbicacionYNingunOtroCampoOpcional() throws SQLException {
+        sqlDe(AgrupacionConsulta.CONSULTORIO);
+        ResultSet rs = mock(ResultSet.class);
+        when(rs.getLong("id")).thenReturn(4L);
+        when(rs.getString("nombre")).thenReturn("Consultorio 2");
+        when(rs.getString("ubicacion")).thenReturn("Planta baja");
+
+        EstadisticaConsultaResponse.Item item = mapeador.getValue().mapRow(rs, 0);
+
+        assertEquals(4L, item.id());
+        assertEquals("Consultorio 2", item.nombre());
+        assertEquals("Planta baja", item.ubicacion());
+        assertNull(item.apellido());
+        assertNull(item.fecha());
+    }
+
+    @Test
     void cadaFilaSeConvierteEnUnItemConLosSieteEstadosEnOrden() throws SQLException {
         sqlDe(AgrupacionConsulta.ESPECIALIDAD);
         ResultSet rs = mock(ResultSet.class);

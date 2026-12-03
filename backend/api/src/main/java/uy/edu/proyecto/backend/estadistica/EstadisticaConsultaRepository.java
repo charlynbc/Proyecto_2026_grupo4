@@ -81,6 +81,10 @@ public class EstadisticaConsultaRepository {
                         "JOIN public.cuenta m ON m.id_cuenta = ts.id_medico "
                                 + "JOIN public.persona p ON p.ci = m.ci",
                         ORDEN_POR_TOTAL);
+                case CONSULTORIO -> new Fragmentos(
+                        "t.id_consultorio", "co.nombre", "NULL::text", "co.ubicacion", "NULL::date",
+                        "JOIN public.consultorio co ON co.id_consultorio = t.id_consultorio",
+                        ORDEN_POR_TOTAL);
                 default -> throw new IllegalStateException("Agrupacion sin implementar: " + agrupacion);
             };
         }
