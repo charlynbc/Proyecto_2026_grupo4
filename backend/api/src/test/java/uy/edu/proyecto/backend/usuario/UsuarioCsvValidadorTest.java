@@ -104,7 +104,7 @@ class UsuarioCsvValidadorTest {
                 + "099111222,,,SOCIO,\n");
 
         assertFalse(filas.get(0).valida());
-        assertEquals("La CI no es valida", filas.get(0).error());
+        assertEquals("La cédula no es válida", filas.get(0).error());
     }
 
     @Test
@@ -129,7 +129,7 @@ class UsuarioCsvValidadorTest {
                 + ci(3000007) + ",Juan,Perez,1990-01-15,no-es-correo,"
                 + "099111222,,,SOCIO,\n");
 
-        assertEquals("El correo no tiene un formato valido",
+        assertEquals("El correo no tiene un formato válido",
                 filas.get(0).error());
     }
 
@@ -148,7 +148,7 @@ class UsuarioCsvValidadorTest {
                 + ci(3000009) + ",Juan,Perez,1990-01-15,juan@example.org,"
                 + "099111222,,,GERENTE,\n");
 
-        assertEquals("El rol indicado no es valido", filas.get(0).error());
+        assertEquals("El rol indicado no es válido", filas.get(0).error());
     }
 
     @Test
@@ -157,7 +157,7 @@ class UsuarioCsvValidadorTest {
                 + ci(3000010) + ",Maria,Gomez,1980-06-20,maria@example.org,"
                 + "099222333,,,MEDICO,\n");
 
-        assertEquals("Un medico requiere al menos una especialidad",
+        assertEquals("Un médico requiere al menos una especialidad",
                 filas.get(0).error());
     }
 
@@ -167,7 +167,7 @@ class UsuarioCsvValidadorTest {
                 + ci(3000011) + ",Juan,Perez,1990-01-15,juan@example.org,"
                 + "099111222,,,SOCIO,Cardiologia\n");
 
-        assertEquals("Las especialidades solo corresponden a medicos",
+        assertEquals("Las especialidades solo corresponden a médicos",
                 filas.get(0).error());
     }
 
