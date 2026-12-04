@@ -28,8 +28,16 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
+		<!-- Serie 9.0.x, la misma que phone_numbers_parser ^9.0.28 del frontend.
+		     No esta en el BOM de Spring Boot: se fija a mano. -->
+		<libphonenumber.version>9.0.45</libphonenumber.version>
 	</properties>
 	<dependencies>
+		<dependency>
+			<groupId>com.googlecode.libphonenumber</groupId>
+			<artifactId>libphonenumber</artifactId>
+			<version>${libphonenumber.version}</version>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-jdbc</artifactId>
