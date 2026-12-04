@@ -342,8 +342,8 @@ Lo que pase después (enviar el enlace de un solo uso válido por 24 horas, envi
 |---|---|---|---|
 | `token` | texto | sí | El del enlace recibido por correo. De un solo uso, válido 24 horas. |
 | `direccion` | texto | sí | Obligatoria al completar el primer ingreso (RF-02). |
-| `telefono1` | texto | sí | RF-02 exige al menos un teléfono. |
-| `telefono2` | texto | no | |
+| `telefono1` | texto | sí | RF-02 exige al menos un teléfono. Celular o línea fija válidos. Sin `+` se interpreta como uruguayo (no se exige el prefijo 09); con `+` se valida según su país. Se rechazan los números de servicio (0800, 0900, cortos), el texto con letras o símbolos y lo que no se puede interpretar. Solo dígitos, espacio, `+`, `-` y paréntesis; hasta 30 caracteres. Es la misma regla del formulario. |
+| `telefono2` | texto | no | Opcional; si viene, se valida con la misma regla que `telefono1`. |
 | `password` | texto | sí | Mínimo 8 caracteres (parámetro configurable, 3.1.3). |
 
 El correo **no** se envía ni se puede modificar en el primer ingreso (RF-02). El formulario puede venir precargado con los datos de contacto que devuelve la validación del enlace; el correo sigue sin mostrarse.
@@ -374,7 +374,7 @@ El correo **no** se envía ni se puede modificar en el primer ingreso (RF-02). E
 
 La cuenta queda activa y el usuario inicia sesión por #1. No devuelve token: no inicia sesión sola.
 
-Errores: `400 ENLACE_INVALIDO` (mismo código y mensaje si el enlace no existe, venció, ya se usó, fue reemplazado por uno más nuevo o la cuenta fue inactivada) y `400 VALIDACION` (falta `direccion`/`telefono1`/`password`, `password` de menos de 8 caracteres o de más de 72 bytes, teléfonos de más de 30 caracteres). Un `400 VALIDACION` no consume el enlace. El empleado inicia sesión con `acceso: "EMPLEADO"` y `plataforma: "WEB"`.
+Errores: `400 ENLACE_INVALIDO` (mismo código y mensaje si el enlace no existe, venció, ya se usó, fue reemplazado por uno más nuevo o la cuenta fue inactivada) y `400 VALIDACION` (falta `direccion`/`telefono1`/`password`, `password` de menos de 8 caracteres o de más de 72 bytes, teléfonos de más de 30 caracteres, teléfono que no cumple la regla). El mensaje es siempre el genérico «Los datos de activación no son válidos»: no indica cuál dato falló. Un `400 VALIDACION` no consume el enlace. El empleado inicia sesión con `acceso: "EMPLEADO"` y `plataforma: "WEB"`.
 
 **Errores**
 
@@ -581,10 +581,10 @@ Registra la persona en el padrón y deja la cuenta **pendiente de primer ingreso
 | `ci` | texto | sí | Con dígito verificador válido. |
 | `nombre` | texto | sí | |
 | `apellido` | texto | sí | |
-| `fechaNacimiento` | fecha | sí | |
+| `fechaNacimiento` | fecha | sí | No puede ser futura (se compara con la fecha de hoy en America/Montevideo) ni anterior al 01/01/1900; hoy y el 01/01/1900 se aceptan. |
 | `correo` | texto | sí | Puede repetirse entre personas. |
-| `telefono1` | texto | sí | |
-| `telefono2` | texto | no | |
+| `telefono1` | texto | sí | Celular o línea fija válidos. Sin `+` se interpreta como uruguayo (no se exige el prefijo 09); con `+` se valida según su país. Se rechazan los números de servicio (0800, 0900, cortos), el texto con letras o símbolos y lo que no se puede interpretar. Solo dígitos, espacio, `+`, `-` y paréntesis; hasta 30 caracteres. Es la misma regla del formulario. |
+| `telefono2` | texto | no | Opcional; si viene, se valida con la misma regla que `telefono1`. |
 | `direccion` | texto | no | Opcional en el alta (RF-31). |
 | `rol` | `Rol` | sí | |
 | `especialidadIds` | lista de enteros | solo si `rol` es `MEDICO` | Una o más especialidades existentes. Para los demás roles debe omitirse o ir vacía. |
@@ -625,7 +625,7 @@ Registra la persona en el padrón y deja la cuenta **pendiente de primer ingreso
 | Status | `code` | Cuándo |
 |---|---|---|
 | 400 | `CI_INVALIDA` | El dígito verificador no corresponde. |
-| 400 | `VALIDACION` | Falta un campo, el correo no tiene forma válida, `especialidadIds` falta con rol `MEDICO` o viene con otro rol, o alguna especialidad no existe. |
+| 400 | `VALIDACION` | Falta un campo, el correo no tiene forma válida, el teléfono no es válido («El teléfono no es válido» o «El teléfono 2 no es válido»), la fecha de nacimiento es futura o anterior al 01/01/1900, `especialidadIds` falta con rol `MEDICO` o viene con otro rol, o alguna especialidad no existe. |
 | 409 | `DATOS_PERSONA_DISCORDANTES` | La cédula ya existe y el nombre, el apellido o la fecha de nacimiento no coinciden. El administrador debe corregir primero el dato (RF-38, fuera de este contrato). |
 | 409 | `SOCIO_DUPLICADO` | La cédula ya tiene cuenta de socio. |
 | 409 | `EMPLEADO_DUPLICADO` | La cédula ya tiene una cuenta de empleado habilitada o pendiente que no fue inactivada. |
@@ -2331,8 +2331,8 @@ Edita los datos personales permitidos. La identidad sale del JWT: nadie edita la
 | Campo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
 | `direccion` | texto | no | No puede quedar vacía. |
-| `telefono1` | texto | no | 1 a 30 caracteres, no vacío. |
-| `telefono2` | texto o `null` | no | Hasta 30 caracteres. `""` o `null` explícito lo borra; ausente lo conserva. |
+| `telefono1` | texto | no | 1 a 30 caracteres, no vacío. Celular o línea fija válidos. Sin `+` se interpreta como uruguayo (no se exige el prefijo 09); con `+` se valida según su país. Se rechazan los números de servicio (0800, 0900, cortos), el texto con letras o símbolos y lo que no se puede interpretar. Solo dígitos, espacio, `+`, `-` y paréntesis; hasta 30 caracteres. Es la misma regla del formulario. Solo se valida lo que llega y cambia: si es igual al guardado no se vuelve a validar, así quien tiene un teléfono viejo que no cumple la regla puede editar otro dato. |
+| `telefono2` | texto o `null` | no | Hasta 30 caracteres. `""` o `null` explícito lo borra; ausente lo conserva. Si viene con valor distinto del guardado, se valida con la misma regla que `telefono1`. |
 | `correo` | texto | no | Formato de correo válido, hasta 254 caracteres. **No aplica de inmediato:** se envía un enlace de un solo uso (24 h) al correo **nuevo** y el cambio se aplica al confirmarlo con #50. Mientras tanto el correo actual sigue vigente y la respuesta lo muestra en `correoPendiente`. Si `correo` es igual al actual, no se genera enlace. |
 
 ```json
@@ -2347,7 +2347,7 @@ Edita los datos personales permitidos. La identidad sale del JWT: nadie edita la
 
 | Status | `code` | Cuándo |
 |---|---|---|
-| 400 | `VALIDACION` | Cuerpo vacío de cambios, campo protegido o desconocido, formato inválido, teléfono de más de 30 caracteres, correo inválido. |
+| 400 | `VALIDACION` | Cuerpo vacío de cambios, campo protegido o desconocido, formato inválido, teléfono de más de 30 caracteres, teléfono que no cumple la regla («El teléfono no es válido» o «El teléfono 2 no es válido»), correo inválido. |
 | 401 | `NO_AUTENTICADO` | Sin sesión válida, o la cuenta fue inactivada. |
 
 <a id="e50"></a>
@@ -2486,7 +2486,7 @@ No devuelve token ni inicia sesión: el cliente vuelve al login (igual que #5, P
 
 | Campo | Tipo | Notas |
 |---|---|---|
-| `telefono1` | texto | Siempre presente. |
+| `telefono1` | texto | Siempre presente. Puede ser un teléfono guardado antes de la regla de validez (ver #47): se devuelve tal cual. |
 | `telefono2` | texto o `null` | `null` si la cuenta no tiene teléfono 2. |
 | `direccion` | texto o `null` | `null` si la cuenta no tiene dirección (por ejemplo, una carga masiva sin esa columna completa). |
 
@@ -2575,7 +2575,7 @@ Mismo archivo y validaciones que #52. Inserta cada fila válida con las mismas r
 
 Columnas del CSV: `ci,nombre,apellido,fecha_nacimiento,correo,telefono_1,telefono_2,direccion,rol,especialidades`. Obligatorias: `ci`, `nombre`, `apellido`, `fecha_nacimiento` (`aaaa-mm-dd`), `correo`, `telefono_1` y `rol`. `especialidades` es obligatoria solo si `rol` es `MEDICO` y sus valores se separan con `|`; deben ser **nombres** de especialidades existentes (sin distinguir mayúsculas). `rol` admite `SOCIO`, `MEDICO`, `FUNCIONARIO` o `ADMINISTRADOR` sin distinguir mayúsculas. La `ci` admite puntos y guion y se valida el dígito verificador.
 
-Cada fila es **una cuenta**: una persona con dos cuentas aparece en dos filas con distinto rol; dos filas con la misma CI y el mismo rol se consideran repetidas. Validaciones por fila: las del alta individual #11 (campos, correo, CI, rol, especialidades) más, contra la base: especialidad desconocida, persona existente con nombre, apellido o fecha de nacimiento discordantes, y cuenta de socio o de empleado duplicada. Responde `PrevisualizacionDTO` con filas `{numero, ci, nombre, apellido, rol, error}`.
+Cada fila es **una cuenta**: una persona con dos cuentas aparece en dos filas con distinto rol; dos filas con la misma CI y el mismo rol se consideran repetidas. Validaciones por fila: las del alta individual #11 (campos, correo, teléfonos con la regla de #11, fecha de nacimiento entre el 01/01/1900 y hoy, CI, rol, especialidades) más, contra la base: especialidad desconocida, persona existente con nombre, apellido o fecha de nacimiento discordantes, y cuenta de socio o de empleado duplicada. Responde `PrevisualizacionDTO` con filas `{numero, ci, nombre, apellido, rol, error}`.
 
 <a id="e55"></a>
 #### #55 · `POST /api/usuarios/importaciones/confirmar`
@@ -2583,7 +2583,7 @@ Cada fila es **una cuenta**: una persona con dos cuentas aparece en dos filas co
 - **Roles:** ADMINISTRADOR.
 - **RF:** RF-32. **Estado:** CONFIRMADA (backend, 02/11/2026).
 
-Mismo archivo y validaciones que #54. Registra cada fila válida invocando el alta individual #11: cada cuenta queda **pendiente de primer ingreso**, **no se envía ningún correo** y ninguna cuenta se activa automáticamente. Cada fila se procesa en su propia transacción: un rechazo no revierte las demás. Responde `ResultadoImportacionDTO` con filas `{numero, ci, nombre, apellido, rol, error}`; los motivos de rechazo son los mismos códigos del alta individual (`CI_INVALIDA`, `VALIDACION`, `DATOS_PERSONA_DISCORDANTES`, `SOCIO_DUPLICADO`, `EMPLEADO_DUPLICADO`) expresados en el `error` de cada fila.
+Mismo archivo y validaciones que #54 (incluidas las del teléfono y la fecha de nacimiento: una fila que no las cumple se rechaza con su motivo y no se registra). Registra cada fila válida invocando el alta individual #11, que vuelve a validarlas: cada cuenta queda **pendiente de primer ingreso**, **no se envía ningún correo** y ninguna cuenta se activa automáticamente. Cada fila se procesa en su propia transacción: un rechazo no revierte las demás. Responde `ResultadoImportacionDTO` con filas `{numero, ci, nombre, apellido, rol, error}`; los motivos de rechazo son los mismos códigos del alta individual (`CI_INVALIDA`, `VALIDACION`, `DATOS_PERSONA_DISCORDANTES`, `SOCIO_DUPLICADO`, `EMPLEADO_DUPLICADO`) expresados en el `error` de cada fila.
 
 <a id="e56"></a>
 #### #56 · `POST /api/consultorios/importaciones/previsualizar`
@@ -2622,10 +2622,10 @@ Corrige datos de la cuenta `{id}` (de cualquier rol y estado: también cuentas i
 | `ci` | texto | Con dígito verificador válido; admite puntos y guion. Es dato de la **persona**: la corrección vale para todas sus cuentas. |
 | `nombre` | texto | Hasta 100 caracteres. Dato de la persona. |
 | `apellido` | texto | Hasta 100 caracteres. Dato de la persona. |
-| `fechaNacimiento` | texto `aaaa-mm-dd` | Dato de la persona. |
+| `fechaNacimiento` | texto `aaaa-mm-dd` | Dato de la persona. No puede ser futura (se compara con la fecha de hoy en America/Montevideo) ni anterior al 01/01/1900; hoy y el 01/01/1900 se aceptan. |
 | `correo` | texto | Formato válido, hasta 254; se guarda en minúsculas. Es dato de la **cuenta** y aplica de inmediato (sin enlace de confirmación: corrige el administrador). |
-| `telefono1` | texto | Obligatorio no vacío si viene; hasta 30. |
-| `telefono2` | texto o `null` | Hasta 30. `""` o `null` explícito lo borra. |
+| `telefono1` | texto | Obligatorio no vacío si viene; hasta 30. Celular o línea fija válidos. Sin `+` se interpreta como uruguayo (no se exige el prefijo 09); con `+` se valida según su país. Se rechazan los números de servicio (0800, 0900, cortos), el texto con letras o símbolos y lo que no se puede interpretar. Solo dígitos, espacio, `+`, `-` y paréntesis; hasta 30 caracteres. Es la misma regla del formulario. Solo se valida lo que llega y cambia: si ausente, o igual al guardado, se conserva sin validarlo. |
+| `telefono2` | texto o `null` | Hasta 30. `""` o `null` explícito lo borra. Si viene con valor distinto del guardado, se valida con la misma regla que `telefono1`. |
 | `direccion` | texto o `null` | `""` o `null` explícito la borra, **solo** si la cuenta no completó el primer ingreso (una cuenta activada debe conservar dirección, RF-02). |
 | `especialidadIds` | arreglo de enteros | Solo cuentas de rol MEDICO; reemplaza el conjunto completo (mínimo 1, sin repetidos, todas existentes). No se quita una especialidad con turnos vigentes ni con consultas agendadas cuyo día todavía no terminó. |
 
@@ -2657,7 +2657,7 @@ Cualquier otro campo (`rol`, `estado`, `habilitada`, `id`, `fechaAlta`, ...) se 
 
 | Status | `code` | Cuándo |
 |---|---|---|
-| 400 | `VALIDACION` | Sin campos corregibles, campo no permitido (incluido `rol`), tipo inválido, correo inválido, longitud superada, dirección vacía en cuenta activada, especialidades en cuenta no médica, conjunto vacío, repetidas o inexistentes. |
+| 400 | `VALIDACION` | Sin campos corregibles, campo no permitido (incluido `rol`), tipo inválido, correo inválido, longitud superada, teléfono que no cumple la regla («El campo telefono1 no es un teléfono válido»), fecha de nacimiento futura o anterior al 01/01/1900, dirección vacía en cuenta activada, especialidades en cuenta no médica, conjunto vacío, repetidas o inexistentes. |
 | 400 | `CI_INVALIDA` | La CI no supera el dígito verificador. |
 | 404 | `USUARIO_NO_ENCONTRADO` | No existe una cuenta con ese `id`. |
 | 409 | `CI_EN_USO` | La CI corregida ya pertenece a otra persona. |

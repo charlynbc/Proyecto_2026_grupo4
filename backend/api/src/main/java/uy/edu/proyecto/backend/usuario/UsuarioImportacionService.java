@@ -1,5 +1,6 @@
 package uy.edu.proyecto.backend.usuario;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -30,13 +31,15 @@ public class UsuarioImportacionService {
     private final CuentaRepository repository;
     private final EspecialidadRepository especialidadRepository;
     private final AltaUsuarioService altaUsuarioService;
-    private final UsuarioCsvValidador validador = new UsuarioCsvValidador();
+    private final UsuarioCsvValidador validador;
 
     public UsuarioImportacionService(
             CuentaRepository repository,
             EspecialidadRepository especialidadRepository,
-            AltaUsuarioService altaUsuarioService
+            AltaUsuarioService altaUsuarioService,
+            Clock clock
     ) {
+        this.validador = new UsuarioCsvValidador(clock);
         this.repository = repository;
         this.especialidadRepository = especialidadRepository;
         this.altaUsuarioService = altaUsuarioService;

@@ -92,6 +92,8 @@ public class DatosPersonalesService {
         String direccion = request.direccion() != null
                 ? request.direccion().trim()
                 : actual.direccion();
+        validarTelefonos(request, actual);
+
         String telefono1 = request.telefono1() != null
                 ? request.telefono1().trim()
                 : actual.telefono1();
@@ -172,6 +174,28 @@ public class DatosPersonalesService {
                     || !FORMATO_CORREO.matcher(correo).matches()) {
                 throw validacion("El correo no tiene un formato válido");
             }
+        }
+    }
+
+    /**
+     * Valida solo los telefonos que llegan y que cambian: si el cliente manda
+     * el mismo que ya esta guardado no se vuelve a validar, para que quien
+     * tiene un telefono viejo que no cumple la regla pueda editar otro dato.
+     */
+    private void validarTelefonos(
+            ActualizarDatosPersonalesRequest request,
+            ContactoCuenta actual
+    ) {
+        if (request.telefono1() != null
+                && !request.telefono1().trim().equals(actual.telefono1())
+                && !ValidadorTelefono.esValido(request.telefono1())) {
+            throw validacion("El teléfono no es válido");
+        }
+        if (request.telefono2() != null
+                && !request.telefono2().isBlank()
+                && !request.telefono2().trim().equals(actual.telefono2())
+                && !ValidadorTelefono.esValido(request.telefono2())) {
+            throw validacion("El teléfono 2 no es válido");
         }
     }
 

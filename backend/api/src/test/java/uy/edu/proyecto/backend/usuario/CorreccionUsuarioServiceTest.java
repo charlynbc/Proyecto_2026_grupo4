@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 
 import uy.edu.proyecto.backend.exception.ApiException;
@@ -404,5 +406,155 @@ class CorreccionUsuarioServiceTest {
         assertEquals(List.of(2L, 3L), respuesta.especialidadIds());
         verify(repository).eliminarEspecialidadDelMedico(20L, 1L);
         verify(repository).asociarEspecialidades(20L, List.of(3L));
+    }
+
+    private CorreccionUsuarioRequest soloTelefonos(String t1, String t2) {
+        return new CorreccionUsuarioRequest(
+                null, null, null, null, null, t1, t2, null, null);
+    }
+
+    private CorreccionUsuarioRequest soloFecha(LocalDate fecha) {
+        return new CorreccionUsuarioRequest(
+                null, null, null, fecha, null, null, null, null, null);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abc", "123", "0800 1234", "911234567"})
+    void rechazaTelefono1Invalido(String telefono) {
+        when(repository.bloquearCuentaCompleta(10L))
+                .thenReturn(Optional.of(cuentaSocio()));
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> service.corregir(10L, soloTelefonos(telefono, null)));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        assertEquals("VALIDACION", error.getCode());
+        assertEquals("El campo telefono1 no es un teléfono válido",
+                error.getMessage());
+        verify(repository, never()).actualizarContactoCuenta(
+                anyLong(), anyString(), anyString(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abc", "123", "0800 1234", "911234567"})
+    void rechazaTelefono2InvalidoCuandoViene(String telefono) {
+        when(repository.bloquearCuentaCompleta(10L))
+                .thenReturn(Optional.of(cuentaSocio()));
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> service.corregir(10L, soloTelefonos(null, telefono)));
+
+        assertEquals("VALIDACION", error.getCode());
+        assertEquals("El campo telefono2 no es un teléfono válido",
+                error.getMessage());
+    }
+
+    @Test
+    void aceptaCelularUruguayoEInternacionalConMas() {
+        when(repository.bloquearCuentaCompleta(10L))
+                .thenReturn(Optional.of(cuentaSocio()));
+
+        var respuesta = service.corregir(10L,
+                soloTelefonos("099555666", "+34 612345678"));
+
+        assertEquals("099555666", respuesta.telefono1());
+        assertEquals("+34 612345678", respuesta.telefono2());
+    }
+
+    @Test
+    void telefono2VacioSigueBorrandoSinValidar() {
+        when(repository.bloquearCuentaCompleta(10L))
+                .thenReturn(Optional.of(cuentaSocio()));
+
+        var respuesta = service.corregir(10L, soloTelefonos(null, ""));
+
+        assertNull(respuesta.telefono2());
+    }
+
+    private CuentaCompleta cuentaConTelefonoViejo() {
+        return new CuentaCompleta(
+                12L, "12345678", "Vera", "Vieja", LocalDate.of(1970, 1, 1),
+                "SOCIO", "vera@ejemplo.invalid", "12345", "abc",
+                "Calle 2", true, true);
+    }
+
+    @Test
+    void sinTelefonoNoValidaElTelefonoViejoGuardado() {
+        when(repository.bloquearCuentaCompleta(12L))
+                .thenReturn(Optional.of(cuentaConTelefonoViejo()));
+
+        var respuesta = service.corregir(12L, new CorreccionUsuarioRequest(
+                null, null, null, null, null, null, null, "Calle Nueva 3", null));
+
+        assertEquals("12345", respuesta.telefono1());
+        assertEquals("abc", respuesta.telefono2());
+        verify(repository).actualizarContactoCuenta(
+                12L, "vera@ejemplo.invalid", "12345", "abc", "Calle Nueva 3");
+    }
+
+    @Test
+    void elMismoTelefonoGuardadoNoSeVuelveAValidar() {
+        when(repository.bloquearCuentaCompleta(12L))
+                .thenReturn(Optional.of(cuentaConTelefonoViejo()));
+
+        var respuesta = service.corregir(12L, soloTelefonos(" 12345 ", "abc"));
+
+        assertEquals("12345", respuesta.telefono1());
+        assertEquals("abc", respuesta.telefono2());
+    }
+
+    @Test
+    void otroTelefonoInvalidoSeRechazaAunqueElGuardadoSeaInvalido() {
+        when(repository.bloquearCuentaCompleta(12L))
+                .thenReturn(Optional.of(cuentaConTelefonoViejo()));
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> service.corregir(12L, soloTelefonos("123456", null)));
+
+        assertEquals("VALIDACION", error.getCode());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1899-12-31", "2026-11-05"})
+    void rechazaFechaDeNacimientoFueraDeRango(String fecha) {
+        when(repository.bloquearCuentaCompleta(10L))
+                .thenReturn(Optional.of(cuentaSocio()));
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> service.corregir(10L, soloFecha(LocalDate.parse(fecha))));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        assertEquals("VALIDACION", error.getCode());
+        verify(repository, never()).actualizarPersona(
+                anyString(), anyString(), anyString(), anyString(),
+                org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void mensajesDeFechaFuturaYAnteriorA1900() {
+        when(repository.bloquearCuentaCompleta(10L))
+                .thenReturn(Optional.of(cuentaSocio()));
+
+        ApiException futura = assertThrows(ApiException.class,
+                () -> service.corregir(10L, soloFecha(LocalDate.of(2026, 11, 5))));
+        ApiException antigua = assertThrows(ApiException.class,
+                () -> service.corregir(10L, soloFecha(LocalDate.of(1899, 12, 31))));
+
+        assertEquals("El campo fechaNacimiento no puede ser una fecha futura",
+                futura.getMessage());
+        assertEquals(
+                "El campo fechaNacimiento no puede ser anterior al 01/01/1900",
+                antigua.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1900-01-01", "2026-11-04"})
+    void aceptaElPrimeroDeEneroDe1900YHoy(String fecha) {
+        when(repository.bloquearCuentaCompleta(10L))
+                .thenReturn(Optional.of(cuentaSocio()));
+
+        var respuesta = service.corregir(10L, soloFecha(LocalDate.parse(fecha)));
+
+        assertEquals(LocalDate.parse(fecha), respuesta.fechaNacimiento());
     }
 }
