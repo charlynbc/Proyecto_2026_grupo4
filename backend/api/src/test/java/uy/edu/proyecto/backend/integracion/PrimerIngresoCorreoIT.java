@@ -109,4 +109,23 @@ class PrimerIngresoCorreoIT extends BaseIntegracionIT {
         assertEquals(0, jdbc.queryForObject(
                 "SELECT count(*) FROM enlace_cuenta WHERE id_cuenta = ?", Integer.class, idInactiva));
     }
+
+    @Test
+    void telefonoInvalidoDevuelveElMensajeGenericoYNoConsumeElEnlace() {
+        assertEquals(202, solicitar(ciSocioNuevo, "SOCIO").estado());
+        String token = capturaEnlaces.ultimo().token();
+
+        for (String telefono : new String[] {"abc", "123", "0800 1234"}) {
+            Respuesta r = post("/api/auth/primer-ingreso/completar", null,
+                    ACTIVACION.formatted(token).replace("099123456", telefono));
+            assertEquals(400, r.estado(), telefono);
+            assertEquals("VALIDACION", r.codigo(), telefono);
+            assertTrue(r.cuerpo().contains("Los datos de activación no son válidos"),
+                    r.cuerpo());
+        }
+
+        Respuesta internacional = post("/api/auth/primer-ingreso/completar", null,
+                ACTIVACION.formatted(token).replace("099123456", "+34 612345678"));
+        assertEquals(200, internacional.estado(), internacional.cuerpo());
+    }
 }
