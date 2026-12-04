@@ -16,6 +16,8 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -189,6 +191,96 @@ class DatosPersonalesServiceTest {
                 service.actualizar(42L, request));
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
         assertEquals("VALIDACION", error.getCode());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abc", "123", "0800 1234", "911234567"})
+    void rechazaTelefono1Invalido(String telefono) {
+        when(repository.bloquearCuentaHabilitada(42L))
+                .thenReturn(Optional.of(contactoActual()));
+
+        ApiException error = assertThrows(ApiException.class, () ->
+                service.actualizar(42L, new ActualizarDatosPersonalesRequest(
+                        null, telefono, null, null)));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        assertEquals("VALIDACION", error.getCode());
+        assertEquals("El teléfono no es válido", error.getMessage());
+        verify(repository, never()).actualizarContacto(
+                eq(42L), any(), any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abc", "123", "0800 1234", "911234567"})
+    void rechazaTelefono2InvalidoCuandoViene(String telefono) {
+        when(repository.bloquearCuentaHabilitada(42L))
+                .thenReturn(Optional.of(contactoActual()));
+
+        ApiException error = assertThrows(ApiException.class, () ->
+                service.actualizar(42L, new ActualizarDatosPersonalesRequest(
+                        null, null, telefono, null)));
+
+        assertEquals("VALIDACION", error.getCode());
+        assertEquals("El teléfono 2 no es válido", error.getMessage());
+        verify(repository, never()).actualizarContacto(
+                eq(42L), any(), any(), any());
+    }
+
+    @Test
+    void aceptaCelularUruguayoEInternacionalConMas() {
+        when(repository.bloquearCuentaHabilitada(42L))
+                .thenReturn(Optional.of(contactoActual()));
+        when(repository.buscarDatos(42L))
+                .thenReturn(Optional.of(datos("viejo@example.org")));
+
+        service.actualizar(42L, new ActualizarDatosPersonalesRequest(
+                null, "099555666", "+34 612345678", null));
+
+        verify(repository).actualizarContacto(
+                42L, "Calle Vieja 1", "099555666", "+34 612345678");
+    }
+
+    @Test
+    void sinTelefonoNoValidaElTelefonoViejoGuardado() {
+        when(repository.bloquearCuentaHabilitada(42L))
+                .thenReturn(Optional.of(new ContactoCuenta(
+                        "viejo@example.org", "Calle Vieja 1", "12345", "abc")));
+        when(repository.buscarDatos(42L))
+                .thenReturn(Optional.of(datos("viejo@example.org")));
+
+        service.actualizar(42L, new ActualizarDatosPersonalesRequest(
+                "Calle Nueva 9", null, null, null));
+
+        verify(repository).actualizarContacto(
+                42L, "Calle Nueva 9", "12345", "abc");
+    }
+
+    @Test
+    void elMismoTelefonoGuardadoNoSeVuelveAValidar() {
+        when(repository.bloquearCuentaHabilitada(42L))
+                .thenReturn(Optional.of(new ContactoCuenta(
+                        "viejo@example.org", "Calle Vieja 1", "12345", "abc")));
+        when(repository.buscarDatos(42L))
+                .thenReturn(Optional.of(datos("viejo@example.org")));
+
+        service.actualizar(42L, new ActualizarDatosPersonalesRequest(
+                "Calle Nueva 9", " 12345 ", "abc", null));
+
+        verify(repository).actualizarContacto(
+                42L, "Calle Nueva 9", "12345", "abc");
+    }
+
+    @Test
+    void otroTelefonoInvalidoSeRechazaAunqueElGuardadoSeaInvalido() {
+        when(repository.bloquearCuentaHabilitada(42L))
+                .thenReturn(Optional.of(new ContactoCuenta(
+                        "viejo@example.org", "Calle Vieja 1", "12345", null)));
+
+        ApiException error = assertThrows(ApiException.class, () ->
+                service.actualizar(42L, new ActualizarDatosPersonalesRequest(
+                        null, "123456", null, null)));
+
+        assertEquals("El teléfono no es válido", error.getMessage());
     }
 
     @Test
