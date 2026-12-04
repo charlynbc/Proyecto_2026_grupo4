@@ -5,6 +5,14 @@ import java.util.Map;
 /** Proveedor de notificaciones push, independiente de quien genera el contenido. */
 public interface PushSender {
 
-    /** @throws PushException si el proveedor no pudo entregar el mensaje. */
-    void enviar(String token, String titulo, String cuerpo, Map<String, String> datos);
+    /**
+     * @param politica canal, prioridad y vigencia (TTL) con que se entrega el aviso.
+     * @throws PushException si el proveedor no pudo entregar el mensaje.
+     */
+    void enviar(
+            String token,
+            String titulo,
+            String cuerpo,
+            Map<String, String> datos,
+            PoliticaAndroidAviso politica);
 }
