@@ -1,6 +1,12 @@
 package uy.edu.proyecto.backend.usuario;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import uy.edu.proyecto.backend.csv.CsvArchivo;
 
@@ -13,7 +19,12 @@ class UsuarioCsvValidadorTest {
 
     private static final int[] PESOS = {2, 9, 8, 7, 6, 3, 4};
 
-    private final UsuarioCsvValidador validador = new UsuarioCsvValidador();
+    // 12:00 UTC del 04/11/2026: en Montevideo es el 04/11/2026.
+    private final Clock clock = Clock.fixed(
+            Instant.parse("2026-11-04T12:00:00Z"),
+            ZoneId.of("America/Montevideo"));
+
+    private final UsuarioCsvValidador validador = new UsuarioCsvValidador(clock);
 
     private static String ci(int cuerpo) {
         String digitos = String.format("%07d", cuerpo);
@@ -217,5 +228,77 @@ class UsuarioCsvValidadorTest {
 
         assertFalse(filas.get(0).valida());
         assertTrue(filas.get(0).error().contains("columnas"));
+    }
+
+    private String filaConTelefonos(int cuerpo, String tel1, String tel2) {
+        return ci(cuerpo) + ",Juan,Perez,1990-01-15,juan@example.org,"
+                + tel1 + "," + tel2 + ",,SOCIO,\n";
+    }
+
+    private String filaConFecha(int cuerpo, String fecha) {
+        return ci(cuerpo) + ",Juan,Perez," + fecha + ",juan@example.org,"
+                + "099111222,,,SOCIO,\n";
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abc", "123", "0800 1234", "911234567"})
+    void rechazaTelefono1Invalido(String telefono) {
+        var filas = validar(encabezado() + filaConTelefonos(3000020, telefono, ""));
+
+        assertFalse(filas.get(0).valida());
+        assertEquals("El teléfono no es válido", filas.get(0).error());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abc", "123", "0800 1234", "911234567"})
+    void rechazaTelefono2InvalidoCuandoViene(String telefono) {
+        var filas = validar(
+                encabezado() + filaConTelefonos(3000021, "099111222", telefono));
+
+        assertFalse(filas.get(0).valida());
+        assertEquals("El teléfono 2 no es válido", filas.get(0).error());
+    }
+
+    @Test
+    void aceptaCelularUruguayoEInternacionalConMas() {
+        var filas = validar(encabezado()
+                + filaConTelefonos(3000022, "099111222", "")
+                + filaConTelefonos(3000023, "+34 612345678", "+598 99 111 222"));
+
+        assertTrue(filas.get(0).valida());
+        assertTrue(filas.get(1).valida());
+        assertEquals("+598 99 111 222", filas.get(1).telefono2());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1899-12-31", "2026-11-05"})
+    void rechazaFechaDeNacimientoFueraDeRango(String fecha) {
+        var filas = validar(encabezado() + filaConFecha(3000024, fecha));
+
+        assertFalse(filas.get(0).valida());
+        assertTrue(filas.get(0).error().startsWith("La fecha de nacimiento no puede ser"));
+    }
+
+    @Test
+    void mensajesDeFechaFuturaYAnteriorA1900() {
+        var filas = validar(encabezado()
+                + filaConFecha(3000025, "2026-11-05")
+                + filaConFecha(3000026, "1899-12-31"));
+
+        assertEquals("La fecha de nacimiento no puede ser futura",
+                filas.get(0).error());
+        assertEquals(
+                "La fecha de nacimiento no puede ser anterior al 01/01/1900",
+                filas.get(1).error());
+    }
+
+    @Test
+    void aceptaElPrimeroDeEneroDe1900YHoy() {
+        var filas = validar(encabezado()
+                + filaConFecha(3000027, "1900-01-01")
+                + filaConFecha(3000028, "2026-11-04"));
+
+        assertTrue(filas.get(0).valida());
+        assertTrue(filas.get(1).valida());
     }
 }
