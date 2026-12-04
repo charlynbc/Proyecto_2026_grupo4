@@ -700,8 +700,13 @@ motivo de cada fila rechazada.
 
 Mismo mecanismo en `/api/usuarios/importaciones/...`. Columnas:
 `ci,nombre,apellido,fecha_nacimiento,correo,telefono_1,telefono_2,direccion,rol,especialidades`
-(la fecha es `aaaa-mm-dd`; las especialidades del médico se separan con `|`
-y deben existir). Cada cuenta importada queda pendiente de primer ingreso y
+(la fecha es `aaaa-mm-dd`, no puede ser futura ni anterior al 01/01/1900;
+los teléfonos deben ser celulares o líneas fijas válidos: sin `+` se toman
+como uruguayos y con `+` según su país, y se rechazan 0800, 0900 y números
+cortos; `telefono_2` puede ir vacío, pero si viene se valida; las
+especialidades del médico se separan con `|` y deben existir). Una fila que
+no cumple se marca con su motivo en la previsualización y se rechaza al
+confirmar. Cada cuenta importada queda pendiente de primer ingreso y
 no se envía ningún correo.
 
 ```powershell
