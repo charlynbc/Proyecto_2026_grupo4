@@ -3284,6 +3284,7 @@ Las rutas que propone este contrato se detallan en la sección 3. Decisiones sob
 
 12. **P-14 resuelta (RNF-23, #32, #33 y #73):** la lista de avisos del socio no tiene estado leído/no leído en esta versión: muestra todo, y marcar como leído queda como mejora futura (necesita una columna nueva en `notificacion`). Los recordatorios con `programada_para` en el futuro no se listan; aparecen cuando llega su hora. Los avisos no tienen límite de retención en esta versión. El token push se da de baja al cerrar sesión (el cliente llama a #73 antes de #3, que no conoce el dispositivo); si otro socio inicia sesión en el mismo dispositivo, #33 reasigna el token al socio nuevo; el push web no existe (RNF-23 lo limita a Android).
 13. **P-23 resuelta (RNF-23, #32):** el cliente consulta la lista de avisos al abrir la pantalla y al volver a verla, como el resto de los listados; no hay consulta periódica. En Android, el push avisa cuando la aplicación no está a la vista. Las consultas cada 15 s de #28 y #30 (arquitectura 8.5) no cambian.
+14. **P-08 resuelta (RF-09):** `GET /api/socios/me/pases/disponibles` (sección 3.5) lista los pases disponibles del socio, que así los conoce antes de agendar.
 
 ### 7.2 Contradicciones entre documentos
 
@@ -3324,7 +3325,6 @@ Todo lo que los requerimientos, los casos de uso y el Diseño no resuelven. **No
 | P-05 | ¿El backend puede distinguir en el mensaje de #5 una cuenta inactivada de un enlace vencido? Hoy van con el mismo código, y el aviso "pedí uno nuevo" no ayuda a una cuenta inactivada. | #5 | muestra el mensaje único. |
 | P-06 | Después de #5, ¿el cliente debe quedar con sesión iniciada o volver al login? CU 3.1.2 paso 12 dice "invita a iniciar sesión". | #5 | vuelve al login. |
 | P-07 | Si la especialidad requiere pase y el pedido de #17 no trae `paseId`: ¿el servidor busca el pase usable del socio (RF-09: "el sistema verifica que el socio tenga un pase") o rechaza? | #17 | siempre envía `paseId` cuando conoce el pase. |
-| P-08 | ¿Cómo conoce el socio sus pases disponibles **antes** de agendar? No hay endpoint que los liste; solo aparecen dentro de una atención (#22). RF-24 impide tener dos disponibles para la misma especialidad. | #16, #17, #22 | los saca de #22 y ofrece el pase `DISPONIBLE` de la especialidad. |
 | P-09 | RF-10 y RF-19 fijan reglas de cancelación (2 horas, sin llegada) con parámetros del servidor. ¿El `ConsultaDTO` debe indicar si la consulta puede cancelarse (por ejemplo un booleano), o el cliente intenta y reacciona al `409`? | #18, #19, #20 | ofrece cancelar solo las `AGENDADA` y reacciona a los `409`. |
 | P-10 | Status para un recurso de otra persona (consulta, atención, turno): `404` o `403` (contradicción C2). | #19, #20, #22, #30, #31 | trata ambos como "no disponible" con el mismo mensaje. |
 | P-11 | Paginación: `HistoriaDTO` (#21) no declara `Page<>`; la disponibilidad (#16) y las consultas de hoy son `List<>` sin tope. ¿Se pagina #16 y #21? ¿Cuál es el máximo de resultados de #16 (30 días × todos los médicos)? | #16, #21, #26 | asume los listados tal como figuran arriba. |
