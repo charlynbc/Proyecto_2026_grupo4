@@ -2985,13 +2985,13 @@ Al publicar, el servidor genera además la miniatura de cada imagen y la guarda 
 | 35 | `GET /api/estadisticas/turnos` | | | | | ✔ |
 | 36 | `GET /api/estadisticas/consultas` | | | | | ✔ |
 | 37 | `GET /api/socios/me/pases/disponibles` | | ✔ | | | |
-| 44 | `POST /api/funcionario/consultas/{id}/cancelar` | | | ✔ | | |
 | 38 | `POST /api/medico/consultas/{id}/cancelar` | | | | ✔ | |
 | 39 | `POST /api/medico/turnos/{id}/cancelar` | | | | ✔ | |
 | 40 | `GET /api/medico/pacientes/{socioId}/historia-clinica` | | | | ✔ | |
 | 41 | `GET /api/medico/atenciones` | | | | ✔ | |
 | 42 | `GET /api/medico/atenciones/{idAtencion}` | | | | ✔ | |
 | 43 | `GET /api/medico/pases` | | | | ✔ | |
+| 44 | `POST /api/funcionario/consultas/{id}/cancelar` | | | ✔ | | |
 | 45 | `POST /api/auth/cambiar-contrasena` | | ✔ | ✔ | ✔ | ✔ |
 | 46 | `GET /api/cuentas/me` | | ✔ | ✔ | ✔ | ✔ |
 | 47 | `PATCH /api/cuentas/me` | | ✔ | ✔ | ✔ | ✔ |
