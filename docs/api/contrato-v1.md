@@ -3260,7 +3260,7 @@ Las cuatro pantallas con contenido tienen una barra inferior con "Agendar", "Mis
 | 6.1.10 Estadísticas | 39, 40, 41 | #34, #35, #36 |
 | 6.2.1 Iniciar sesión y primer ingreso (móvil) | 01, 02 | #1, #2, #3, #4, #5, #33, #73 |
 | 6.2.2 Consultar disponibilidad | 08 | #16, #6, #10 |
-| 6.2.3 Agendar consulta (confirmar) | 09 | #17 (y #22 para el pase, P-08 resuelta por el endpoint de pases disponibles, sección 3.5) |
+| 6.2.3 Agendar consulta (confirmar) | 09 | #17 (y #37 para el pase, P-08 resuelta por el endpoint de pases disponibles, sección 3.5) |
 | 6.2.4 Mis consultas | 11 | #18, #6, #10 (#19 y #20 sin pantalla dibujada) |
 | 6.2.5 Mi historia clínica | 12 | #21, #22, #6, #10 |
 | Sin pantalla en los mockups | RNF-23 | #32, #33, #73 (el dispositivo se registra al iniciar sesión un socio en Android y se da de baja antes de cerrar sesión) |
