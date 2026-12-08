@@ -148,7 +148,7 @@ Figura A1. Organización lógica en capas.
 | RNF-11  | Datos de salud        | Autorización de historia clínica únicamente desde servicio de atención, sin datos clínicos en estadísticas.                                    |
 | RNF-12  | Registros técnicos    | No registrar secretos, tokens en claro ni contenidos clínicos; usar identificador de correlación.                                              |
 | RNF-13  | Número único          | Índice único parcial de Consulta.id_numero para todos los estados no cancelados.                                                               |
-| RNF-14  | Historial y auditoría | Consultas y atenciones conservadas; transición de estado sin borrado; responsable y momento en llegada, resultado NO_SE_PRESENTO, suspensiones, rehabilitaciones, cancelaciones e inactivaciones y reactivaciones, según lo exigen los RF de cada acción. |
+| RNF-14  | Historial y auditoría | Consultas y atenciones conservadas; transición de estado sin borrado; responsable y momento en llegada, resultado NO_SE_PRESENTO, suspensiones, rehabilitaciones, cancelaciones e inactivaciones y reactivaciones, según los RF y el Modelo de Datos. |
 | RNF-15  | Zona horaria          | America/Montevideo; Clock inyectable, date/time local y timestamptz para instantes.                                                            |
 | RNF-16  | Rendimiento           | Índices, SQL filtrado, paginación y pool; verificar \<3 s en consultas y agenda.                                                               |
 | RNF-17  | Disponibilidad        | Activación y prueba antes de demostraciones; sin promesa de continuidad.                                                                       |
