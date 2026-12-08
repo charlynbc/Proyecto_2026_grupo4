@@ -280,7 +280,8 @@ Sin cuerpo. Rota el refresh: invalida el anterior y emite otro en la cookie. **P
 
 | Status | `code` | Cuándo |
 |---|---|---|
-| 401 | `SESION_INVALIDA` | No hay cookie, está vencida o revocada, o la cuenta fue inactivada. El cliente descarta sus credenciales y vuelve al login. |
+| 401 | `REFRESH_FALTANTE` | El pedido no trae la cookie de renovación. El cliente descarta sus credenciales y vuelve al login. |
+| 401 | `REFRESH_INVALIDO` | La cookie no corresponde a una sesión vigente (vencida, revocada o ya usada) o la cuenta fue inactivada. El cliente descarta sus credenciales y vuelve al login. |
 
 <a id="e03"></a>
 #### #3 · `POST /api/auth/logout`
@@ -2960,7 +2961,7 @@ Además del rol, el servidor aplica la **propiedad del recurso**: el socio solo 
 
 ### 5.1 Forma del error
 
-Toda respuesta de error (4xx y 5xx) tiene este cuerpo y ningún otro campo:
+Toda respuesta de error (4xx y 5xx) tiene este cuerpo y ningún otro campo, salvo el `401` de un token de acceso rechazado, que no tiene cuerpo:
 
 ```json
 {
@@ -2982,8 +2983,8 @@ Qué hace el cliente por status: `401` fuera del login → intenta `refresh` una
 | Status | `code` | Cuándo |
 |---|---|---|
 | 400 | `VALIDACION` | Pedido mal formado o dato inválido (falta un campo, formato, rango, orden desconocido). El `message` dice cuál. |
-| 401 | `NO_AUTENTICADO` | Falta autenticación o la sesión no es válida (RNF-05, RNF-08). |
-| 401 | `TOKEN_INVALIDO` | El token proporcionado no se puede validar o contiene un identificador inválido; el cliente debe descartar las credenciales. |
+| 401 | `NO_AUTENTICADO` | El pedido a un endpoint protegido no trae token de acceso. También lo devuelven el cambio de contraseña y la edición de datos propios si la cuenta deja de estar habilitada mientras se procesa el pedido. Un token rechazado recibe `401` sin cuerpo (RNF-05, RNF-08). |
+| 401 | `TOKEN_INVALIDO` | Comprobación de respaldo en los endpoints: el identificador de cuenta del token no es un entero positivo. No llega a verse, porque la validación rechaza antes ese token con `401` sin cuerpo. |
 | 403 | `ACCESO_DENEGADO` | El rol no puede usar este endpoint. |
 | 404 | `NO_ENCONTRADO` | El recurso no existe, o existe pero es de otra persona (P-10). |
 | 500 | `ERROR_INTERNO` | Falla inesperada. Mensaje fijo: "Ocurrió un problema de nuestro lado. Intentá de nuevo en unos minutos." |
@@ -2993,7 +2994,8 @@ Qué hace el cliente por status: `401` fuera del login → intenta `refresh` una
 | Status | `code` | Endpoint | Cuándo |
 |---|---|---|---|
 | 401 | `CREDENCIALES_INVALIDAS` | #1 | Cualquier rechazo del login, sin distinguir motivo. |
-| 401 | `SESION_INVALIDA` | #2 | Cookie de renovación ausente, vencida o revocada. |
+| 401 | `REFRESH_FALTANTE` | #2 | El pedido no trae la cookie de renovación. |
+| 401 | `REFRESH_INVALIDO` | #2 | La cookie no corresponde a una sesión vigente (vencida, revocada o ya usada) o la cuenta fue inactivada. |
 | 400 | `ENLACE_INVALIDO` | #5, #49, #50 | Enlace inexistente, vencido, usado, reemplazado o cuenta inactivada. |
 | 400 | `CONTRASENA_ACTUAL_INCORRECTA` | #45 | La contraseña actual no coincide. |
 
