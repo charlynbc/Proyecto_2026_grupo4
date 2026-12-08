@@ -1178,6 +1178,45 @@ Los filtros se combinan con AND. **Decisión sobre paginación:** RF-12 no la ex
 
 **Errores:** `404 HISTORIA_NO_ENCONTRADA` si la atención no existe **o** es de otra persona (mismo mensaje y mismo status, para no revelar su existencia); `400 VALIDACION` si el id no es numérico; `401`; `403` rol distinto de SOCIO.
 
+<a id="e37"></a>
+#### #37 · `GET /api/socios/me/pases/disponibles`
+
+- **Roles:** SOCIO (solo los propios).
+- **RF:** RF-09. **Clase:** `PaseController` → `PaseService` → `PaseRepository`. **Estado:** IMPLEMENTADA EN BACKEND.
+
+Sin parámetros ni cuerpo. El servidor toma la identidad del socio del `sub` del JWT; un `socioId` enviado por el cliente no se usa.
+
+Devuelve los pases del socio que cumplen las dos condiciones: no vencieron (`venceEl` es hoy o una fecha posterior, con el "hoy" de `America/Montevideo`) y ninguna consulta no cancelada los está usando. Orden fijo: `venceEl` ascendente y, ante empate, `id` ascendente. La lista no está paginada.
+
+**Respuesta 200** (`List<PaseDTO>`; vacía `[]` si no hay pases disponibles)
+
+```json
+[
+  {
+    "id": 77,
+    "especialidadDestino": { "id": 3, "nombre": "Cardiología", "requierePase": true },
+    "emitidoEn": "2026-10-20T14:30:00Z",
+    "venceEl": "2026-11-19"
+  }
+]
+```
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | entero | Identificador del pase. |
+| `especialidadDestino` | objeto | `id`, `nombre` y `requierePase` de la especialidad para la que vale el pase. |
+| `emitidoEn` | instante ISO 8601 con desfase | El servidor no lo convierte a la hora de Uruguay antes de responder. |
+| `venceEl` | fecha `aaaa-mm-dd` | Último día en que el pase está vigente. |
+
+**Errores**
+
+| Status | `code` | Cuándo |
+|---|---|---|
+| 401 | `NO_AUTENTICADO` | Pedido sin token. |
+| 401 | `TOKEN_INVALIDO` | El identificador del token no es un entero positivo. |
+| 401 | - | El servidor rechaza el token: está vencido, o la cuenta ya no está habilitada, no completó el primer ingreso o cambió de rol. |
+| 403 | `ACCESO_DENEGADO` | El rol no es SOCIO. |
+
 ### 3.6 Funcionario: suspensión, rehabilitación, llegada y agendas
 
 El cuerpo de suspender y rehabilitar usa `FiltroFechasDTO` y una lista de ids:
