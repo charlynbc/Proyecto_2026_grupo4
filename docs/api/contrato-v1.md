@@ -192,14 +192,42 @@ Los nombres de operación, DTO y parámetro de esta tabla son los del Diseño. E
 | 34 | `GET /api/estadisticas/especialidades` | `EstadisticaService.calcularPorEspecialidad(filtro)` | `FiltroEstadisticaDTO`, `EstadisticaEspecialidadDTO` | S20 | 39 |
 | 35 | `GET /api/estadisticas/turnos` | `EstadisticaService.calcularPorTurno(filtro)` | `FiltroEstadisticaDTO`, `EstadisticaTurnoDTO` | S21 | 40 |
 | 36 | `GET /api/estadisticas/consultas` | `EstadisticaService.calcularConsultas(filtro)` | `FiltroEstadisticaDTO`, `EstadisticaConsultaDTO` | S22 | 41 |
+| 37 | `GET /api/socios/me/pases/disponibles` | - | `PaseDTO` | - | 09 |
 | 38 | `POST /api/medico/consultas/{id}/cancelar` | `CancelacionService.cancelarPorMedico(medicoId, consultaId, motivo)` (S25) | `CancelacionMedicoDTO`, `CancelacionDTO` | S25 | 27 |
 | 39 | `POST /api/medico/turnos/{id}/cancelar` | ídem con alcance de turno completo (S25) | `CancelacionMedicoDTO`, `CancelacionTurnoDTO` | S25 | 27 |
 | 40 | `GET /api/medico/pacientes/{socioId}/historia-clinica` | lectura de la historia del paciente con consulta habilitante (sin operación propia en 2.1 a 2.7) | `HistoriaDTO`, `AtencionDTO` | - | 22 |
 | 41 | `GET /api/medico/atenciones` | consulta de las atenciones registradas por el médico (sin operación propia en 2.1 a 2.7) | `AtencionMedicaDTO` | - | 25 |
 | 42 | `GET /api/medico/atenciones/{idAtencion}` | detalle de una atención propia | `AtencionMedicaDTO` | - | 25 |
 | 43 | `GET /api/medico/pases` | consulta de los pases emitidos por el médico (sin operación propia en 2.1 a 2.7) | `PaseEmitidoDTO` | - | 26 |
+| 44 | `POST /api/funcionario/consultas/{id}/cancelar` | - | `CancelacionFuncionarioRequest` | - | 19 |
+| 45 | `POST /api/auth/cambiar-contrasena` | - | - | - | 04 |
+| 46 | `GET /api/cuentas/me` | - | - | - | 06 |
+| 47 | `PATCH /api/cuentas/me` | - | - | - | 06 |
+| 48 | `POST /api/auth/recuperacion/solicitar` | - | - | - | 05 |
+| 49 | `POST /api/auth/recuperacion/completar` | - | - | - | 05 |
+| 50 | `POST /api/auth/cambio-correo/confirmar` | - | - | - | 06 |
+| 51 | `PATCH /api/turnos-semanales/{id}` | - | `TurnoSemanalDTO` | - | 20 |
+| 52 | `POST /api/especialidades/importaciones/previsualizar` | - | `PrevisualizacionDTO` | - | 30 |
+| 53 | `POST /api/especialidades/importaciones/confirmar` | - | `ResultadoImportacionDTO` | - | 30 |
+| 54 | `POST /api/usuarios/importaciones/previsualizar` | - | `PrevisualizacionDTO` | - | 32 |
+| 55 | `POST /api/usuarios/importaciones/confirmar` | - | `ResultadoImportacionDTO` | - | 32 |
+| 56 | `POST /api/consultorios/importaciones/previsualizar` | - | `PrevisualizacionDTO` | - | 34 |
+| 57 | `POST /api/consultorios/importaciones/confirmar` | - | `ResultadoImportacionDTO` | - | 34 |
+| 58 | `PATCH /api/usuarios/{id}` | - | - | - | 38 |
+| 59 | `PATCH /api/especialidades/{id}` | - | - | - | 38 |
+| 60 | `PATCH /api/consultorios/{id}` | - | - | - | 38 |
+| 61 | `POST /api/usuarios/{id}/inactivar` | - | `EstadoCuentaResponse` | - | 45 |
+| 62 | `POST /api/usuarios/{id}/reactivar` | - | `EstadoCuentaResponse` | - | 45 |
 | 63 | `POST /api/auth/primer-ingreso/validar` | validación anticipada sin consumo; devuelve los datos de contacto guardados para precargar el formulario (extensión de RF-02) | `ValidarEnlaceRequest`, `DatosContactoEnlaceResponse` | S02 | 02 |
 | 64 | `POST /api/auth/recuperacion/validar` | validación anticipada sin consumo (extensión de RF-05) | `ValidarEnlaceRequest` | - | 05 |
+| 65 | `POST /api/anuncios` | - | - | - | 28 |
+| 66 | `GET /api/anuncios` | - | - | - | 07 |
+| 67 | `GET /api/anuncios/{id}` | - | - | - | 07 |
+| 68 | `GET /api/usuarios/{id}` | - | - | - | 38 |
+| 69 | `GET /api/estadisticas/inasistencias` | - | - | - | 42 |
+| 70 | `GET /api/estadisticas/pases` | - | - | - | 43 |
+| 71 | `GET /api/estadisticas/franjas` | - | - | - | 44 |
+| 72 | `POST /api/turnos-semanales/{id}/consultorio/vista-previa` | - | - | - | 20 |
 | 73 | `POST /api/dispositivos/baja` | baja del destino push antes de cerrar sesión (sin operación en 2.1 a 2.7) | - | - | RNF-23 |
 
 La numeración `#1` a `#36` es la de `docs/api/endpoints-usados.md`; los números posteriores al #36 se reflejan en ambos documentos (el #37 es pases disponibles; el #44 es cancelación por funcionario).
