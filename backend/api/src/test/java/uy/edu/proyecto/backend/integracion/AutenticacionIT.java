@@ -28,28 +28,23 @@ class AutenticacionIT extends BaseIntegracionIT {
     @Autowired
     JwtEncoder jwtEncoder;
 
-    private String tokenVencido(long cuenta, String rol) {
-        Instant antes = Instant.now().minusSeconds(3600);
-        JwtClaimsSet claims = JwtClaimsSet.builder()
-                .issuer("grupo4-api")
-                .subject(Long.toString(cuenta))
-                .claim("role", rol)
-                .issuedAt(antes)
-                .expiresAt(antes.plusSeconds(900))
-                .build();
-        return jwtEncoder.encode(JwtEncoderParameters.from(
-                JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+    /** Token bien firmado de esa sesion, emitido hace una hora: ya vencido. */
+    private String tokenVencido(long cuenta, String rol, long sid) {
+        return tokenFirmado(cuenta, rol, sid, Instant.now().minusSeconds(3600));
     }
 
     /** Token bien firmado y sin vencer; con sid null no lleva ese claim. */
     private String tokenFirmado(long cuenta, String rol, Long sid) {
-        Instant ahora = Instant.now();
+        return tokenFirmado(cuenta, rol, sid, Instant.now());
+    }
+
+    private String tokenFirmado(long cuenta, String rol, Long sid, Instant emision) {
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer("grupo4-api")
                 .subject(Long.toString(cuenta))
                 .claim("role", rol)
-                .issuedAt(ahora)
-                .expiresAt(ahora.plusSeconds(900));
+                .issuedAt(emision)
+                .expiresAt(emision.plusSeconds(900));
         if (sid != null) {
             claims.claim("sid", Long.toString(sid));
         }
@@ -64,6 +59,12 @@ class AutenticacionIT extends BaseIntegracionIT {
         return """
                 {"passwordActual":"%s","passwordNueva":"Clave-Nueva-9"}
                 """.formatted(CLAVE);
+    }
+
+    /** El id de la unica sesion que la cuenta tiene en la base. */
+    private long idSesion(long cuenta) {
+        return jdbc.queryForObject(
+                "SELECT id_sesion FROM sesion WHERE id_cuenta = ?", Long.class, cuenta);
     }
 
     private int sesionesActivas(long cuenta) {
@@ -142,7 +143,9 @@ class AutenticacionIT extends BaseIntegracionIT {
         // Razon de ser de la correccion b7b73e6: el servidor rechaza un bearer vencido
         // incluso en /api/auth/refresh, por eso el cliente nunca debe enviarlo.
         Respuesta inicial = login(ciSocio1, "SOCIO");
-        String vencido = tokenVencido(idSocio1, "SOCIO");
+        long sesion = idSesion(idSocio1);
+        assertEquals(200, get(RUTA_PROTEGIDA, tokenFirmado(idSocio1, "SOCIO", sesion)).estado());
+        String vencido = tokenVencido(idSocio1, "SOCIO", sesion);
 
         Respuesta conBearer = enviar("POST", "/api/auth/refresh", vencido, inicial.refreshToken(), null);
         assertEquals(401, conBearer.estado());
@@ -178,7 +181,10 @@ class AutenticacionIT extends BaseIntegracionIT {
     void logoutConAccessTokenVencidoSeRecuperaRenovandoSinBearerYReintentando() {
         Respuesta inicial = login(ciFuncionario, "EMPLEADO");
         String refresh = inicial.refreshToken();
-        String vencido = tokenVencido(idFuncionario, "FUNCIONARIO");
+        long sesion = idSesion(idFuncionario);
+        assertEquals(200,
+                get(RUTA_PROTEGIDA, tokenFirmado(idFuncionario, "FUNCIONARIO", sesion)).estado());
+        String vencido = tokenVencido(idFuncionario, "FUNCIONARIO", sesion);
 
         Respuesta rechazado = enviar("POST", "/api/auth/logout", vencido, refresh, null);
         assertEquals(401, rechazado.estado());
@@ -296,6 +302,16 @@ class AutenticacionIT extends BaseIntegracionIT {
 
         assertEquals(401, get(RUTA_PROTEGIDA, tokenFirmado(idSocio1, "SOCIO", null)).estado(),
                 "Un token que no dice a que sesion pertenece no debe servir");
+    }
+
+    @Test
+    void tokenConSidDeUnaSesionInexistenteEsRechazado() {
+        long sesion = sembrarSesion(idSocio1);
+        assertEquals(200, get(RUTA_PROTEGIDA, tokenFirmado(idSocio1, "SOCIO", sesion)).estado());
+
+        assertEquals(401,
+                get(RUTA_PROTEGIDA, tokenFirmado(idSocio1, "SOCIO", sesion + 1000)).estado(),
+                "Sin fila de sesion no hay token vigente");
     }
 
     @Test
