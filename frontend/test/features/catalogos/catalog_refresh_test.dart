@@ -309,7 +309,7 @@ void main() {
         UserRole.funcionario,
         requests: _Requests()..specialtyFailures = 1,
       );
-      await app.go(_newShift);
+      await app.go(_shifts);
       expect(app.requests.specialties, 1);
 
       await app.logout();
