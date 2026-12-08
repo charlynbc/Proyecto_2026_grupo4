@@ -199,7 +199,7 @@ Los nombres de operación, DTO y parámetro de esta tabla son los del Diseño. E
 | 41 | `GET /api/medico/atenciones` | consulta de las atenciones registradas por el médico (sin operación propia en 2.1 a 2.7) | `AtencionMedicaDTO` | - | 25 |
 | 42 | `GET /api/medico/atenciones/{idAtencion}` | detalle de una atención propia | `AtencionMedicaDTO` | - | 25 |
 | 43 | `GET /api/medico/pases` | consulta de los pases emitidos por el médico (sin operación propia en 2.1 a 2.7) | `PaseEmitidoDTO` | - | 26 |
-| 44 | `POST /api/funcionario/consultas/{id}/cancelar` | - | `CancelacionFuncionarioRequest` | - | 19 |
+| 44 | `POST /api/funcionario/consultas/{id}/cancelar` | `CancelacionService.cancelarPorFuncionario(funcionarioId, consultaId, motivo)` | `CancelacionFuncionarioRequest` | S24 | 19 |
 | 45 | `POST /api/auth/cambiar-contrasena` | - | - | - | 04 |
 | 46 | `GET /api/cuentas/me` | - | - | - | 06 |
 | 47 | `PATCH /api/cuentas/me` | - | - | - | 06 |
@@ -229,6 +229,8 @@ Los nombres de operación, DTO y parámetro de esta tabla son los del Diseño. E
 | 71 | `GET /api/estadisticas/franjas` | - | - | - | 44 |
 | 72 | `POST /api/turnos-semanales/{id}/consultorio/vista-previa` | - | - | - | 20 |
 | 73 | `POST /api/dispositivos/baja` | baja del destino push antes de cerrar sesión (sin operación en 2.1 a 2.7) | - | - | RNF-23 |
+
+Un "-" en Operación del Diseño o en Secuencia indica que el Documento de Diseño no define una operación o un diagrama para ese endpoint.
 
 La numeración `#1` a `#36` es la de `docs/api/endpoints-usados.md`; los números posteriores al #36 se reflejan en ambos documentos (el #37 es pases disponibles; el #44 es cancelación por funcionario).
 
