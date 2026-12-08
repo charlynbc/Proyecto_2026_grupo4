@@ -2945,6 +2945,7 @@ Al publicar, el servidor genera además la miniatura de cada imagen y la guarda 
 | 34 | `GET /api/estadisticas/especialidades` | | | | | ✔ |
 | 35 | `GET /api/estadisticas/turnos` | | | | | ✔ |
 | 36 | `GET /api/estadisticas/consultas` | | | | | ✔ |
+| 37 | `GET /api/socios/me/pases/disponibles` | | ✔ | | | |
 | 44 | `POST /api/funcionario/consultas/{id}/cancelar` | | | ✔ | | |
 | 38 | `POST /api/medico/consultas/{id}/cancelar` | | | | ✔ | |
 | 39 | `POST /api/medico/turnos/{id}/cancelar` | | | | ✔ | |
@@ -2979,6 +2980,7 @@ Al publicar, el servidor genera además la miniatura de cada imagen y la guarda 
 | 69 | `GET /api/estadisticas/inasistencias` | | | | | ✔ |
 | 70 | `GET /api/estadisticas/pases` | | | | | ✔ |
 | 71 | `GET /api/estadisticas/franjas` | | | | | ✔ |
+| 72 | `POST /api/turnos-semanales/{id}/consultorio/vista-previa` | | | ✔ | | |
 | 73 | `POST /api/dispositivos/baja` | | ✔ | | | |
 
 Además del rol, el servidor aplica la **propiedad del recurso**: el socio solo ve lo propio (#17 a #22, #32, #33, #73) y el médico solo lo propio (#29 a #31, #38 a #43). Y el **conflicto de interés** de 3.1.5 (#26, #27, #31, #38, #39, #40). En #45, #46 y #47 la cuenta operada es siempre la del token.
