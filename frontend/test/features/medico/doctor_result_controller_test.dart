@@ -8,7 +8,8 @@ import 'package:agenda_medica/features/especialidades/repositories/fake_specialt
 import 'package:agenda_medica/features/medico/models/doctor_appointment_result.dart';
 import 'package:agenda_medica/features/medico/providers/doctor_result_controller.dart';
 import 'package:agenda_medica/features/medico/providers/doctor_result_repository_provider.dart';
-import 'package:agenda_medica/features/medico/providers/referral_specialties_provider.dart';
+import 'package:agenda_medica/features/especialidades/providers/specialties_provider.dart';
+import 'package:agenda_medica/features/medico/models/referral_specialties.dart';
 import 'package:agenda_medica/features/medico/repositories/doctor_result_repository.dart';
 import 'package:agenda_medica/features/medico/repositories/fake_doctor_result_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -69,6 +70,9 @@ DoctorResultFormState _state(ProviderContainer container) =>
     container.read(doctorResultControllerProvider);
 
 void main() {
+  // El catálogo escucha el ciclo de vida de la app para refrescarse.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('vigencia de un pase', () {
     for (final (text, days) in [('1', 1), ('365', 365), ('', 90), ('30', 30)]) {
       test('"$text" se acepta como $days días', () {
@@ -412,7 +416,13 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      final offered = await container.read(referralSpecialtiesProvider.future);
+      final catalog = await container.read(specialtiesProvider.future);
+      final offered = referralSpecialties(catalog);
+
+      expect(
+        [for (final s in catalog) s.name],
+        ['Cardiología', 'Dermatología', 'Medicina General'],
+      );
 
       expect(
         [for (final s in offered) s.name],

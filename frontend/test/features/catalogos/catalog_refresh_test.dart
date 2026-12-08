@@ -329,10 +329,13 @@ void main() {
       final app = await _start(tester, UserRole.funcionario);
       await app.go(_newShift);
 
+      final specialties = app.requests.specialties;
+      final clinics = app.requests.clinics;
+
       await app.logout();
 
-      expect(app.requests.specialties, 1);
-      expect(app.requests.clinics, 1);
+      expect(app.requests.specialties, specialties);
+      expect(app.requests.clinics, clinics);
     });
   });
 
