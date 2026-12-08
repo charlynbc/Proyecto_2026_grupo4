@@ -153,7 +153,7 @@ Figura A1. Organización lógica en capas.
 | RNF-16  | Rendimiento           | Índices, SQL filtrado, paginación y pool; verificar \<3 s en consultas y agenda.                                                               |
 | RNF-17  | Disponibilidad        | Activación y prueba antes de demostraciones; sin promesa de continuidad.                                                                       |
 | RNF-18  | Respaldo              | pg_dump periódico y restauración ensayada.                                                                                                     |
-| RNF-19  | Reconstrucción        | Bases de pruebas y producción en Supabase; los cambios se verifican en pruebas antes de aplicarse en producción; respaldos según RNF-18.       |
+| RNF-19  | Reconstrucción        | Esquema completo versionado en database/schema.sql y un script numerado en database/cambios/ por cada cambio; el workflow "Esquema de la base" recrea la base desde cero y corre database/pruebas/verificar_esquema.sql. |
 | RNF-20  | Idioma                | API usa ISO 8601 y mensajes en español; cliente formatea.                                                                                      |
 | RNF-21  | Adaptabilidad         | Responsabilidad de Flutter; API desacoplada de presentación.                                                                                   |
 | RNF-22  | Mensajes              | Errores estándar: code, message; códigos 400/401/403/404/409/500.                                                                              |
