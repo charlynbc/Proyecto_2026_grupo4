@@ -450,7 +450,7 @@ Los requerimientos no funcionales establecen las condiciones de calidad, segurid
 
 **RNF-24 Independencia de la operación:** Una falla en el envío de una notificación no deberá impedir ni revertir la operación que la originó.
 
-**RNF-25 Recordatorio automático de consulta:** El sistema enviará al socio una notificación de recordatorio 24 horas antes de cada consulta Agendada, con especialidad, médico, fecha, hora y consultorio, por los canales definidos en RNF-24. Si la consulta pasa a Agendada con menos de 24 horas de anticipación, no se envía el recordatorio.
+**RNF-25 Recordatorio automático de consulta:** El sistema enviará al socio una notificación de recordatorio 24 horas antes de cada consulta Agendada, con especialidad, médico, fecha, hora y consultorio, por los canales definidos en RNF-23. Si la consulta pasa a Agendada con menos de 24 horas de anticipación, no se envía el recordatorio.
 
 ### 3.3.9. Mantenibilidad y portabilidad
 
