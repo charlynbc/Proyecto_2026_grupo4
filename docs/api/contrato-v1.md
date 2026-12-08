@@ -1207,7 +1207,7 @@ Devuelve los pases del socio que cumplen las dos condiciones: no vencieron (`ven
 |---|---|---|
 | `id` | entero | Identificador del pase. |
 | `especialidadDestino` | objeto | `id`, `nombre` y `requierePase` de la especialidad para la que vale el pase. |
-| `emitidoEn` | instante ISO 8601 con desfase | El servidor no lo convierte a la hora de Uruguay antes de responder. |
+| `emitidoEn` | instante ISO 8601 con desfase | Sale en UTC, con el sufijo `Z`. |
 | `venceEl` | fecha `aaaa-mm-dd` | Último día en que el pase está vigente. |
 
 **Errores**
@@ -1216,7 +1216,7 @@ Devuelve los pases del socio que cumplen las dos condiciones: no vencieron (`ven
 |---|---|---|
 | 401 | `NO_AUTENTICADO` | Pedido sin token. |
 | 401 | `TOKEN_INVALIDO` | El identificador del token no es un entero positivo. |
-| 401 | - | El servidor rechaza el token: está vencido, o la cuenta ya no está habilitada, no completó el primer ingreso o cambió de rol. |
+| 401 | sin cuerpo | El servidor rechaza el token: está vencido, o la cuenta ya no está habilitada, no completó el primer ingreso o cambió de rol. La respuesta trae la cabecera `WWW-Authenticate`. |
 | 403 | `ACCESO_DENEGADO` | El rol no es SOCIO. |
 
 ### 3.6 Funcionario: suspensión, rehabilitación, llegada y agendas
