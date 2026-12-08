@@ -32,6 +32,9 @@ class _Requests {
   int specialtyFailures = 0;
   bool failClinics = false;
 
+  /// Igual que [clinicsGate], para las especialidades.
+  Completer<void>? specialtiesGate;
+
   /// Si no es `null`, los consultorios no responden hasta que se completa.
   Completer<void>? clinicsGate;
 }
@@ -44,6 +47,7 @@ class _Specialties extends FakeSpecialtyRepository {
   @override
   Future<List<Specialty>> list() async {
     requests.specialties++;
+    await requests.specialtiesGate?.future;
     if (requests.specialtyFailures > 0) {
       requests.specialtyFailures--;
       throw const ApiException();
@@ -252,6 +256,20 @@ int _dropdownsWithCardiology(WidgetTester tester) => find
     )
     .evaluate()
     .length;
+
+/// Recarga el catálogo de especialidades y comprueba con [check] la pantalla
+/// mientras la respuesta no llegó.
+Future<void> _whileSpecialtiesRefresh(_App app, void Function() check) async {
+  final gate = Completer<void>();
+  app.requests.specialtiesGate = gate;
+  app.container.invalidate(specialtiesProvider);
+  await app.tester.pump();
+  await app.tester.pump(const Duration(milliseconds: 100));
+  check();
+  app.requests.specialtiesGate = null;
+  gate.complete();
+  await app.settle();
+}
 
 /// Recarga el catálogo de especialidades y hace que la recarga falle.
 Future<void> _failSpecialtiesRefresh(_App app) async {
@@ -555,7 +573,7 @@ void main() {
         'stats-tab-time-slots',
       ),
     ]) {
-      testWidgets('$name conserva las especialidades si la recarga falla', (
+      testWidgets('$name conserva las especialidades al recargar', (
         tester,
       ) async {
         final app = await _start(tester, role);
@@ -564,6 +582,10 @@ void main() {
         final before = _dropdownsWithCardiology(tester);
         expect(before, greaterThan(0));
 
+        await _whileSpecialtiesRefresh(
+          app,
+          () => expect(_dropdownsWithCardiology(tester), before),
+        );
         await _failSpecialtiesRefresh(app);
 
         expect(_dropdownsWithCardiology(tester), before);
@@ -573,14 +595,16 @@ void main() {
 
     // Su filtro ofrece las especialidades del historial del socio, así que se
     // mira el desplegable por su clave.
-    testWidgets('Mis consultas conserva el filtro si la recarga falla', (
-      tester,
-    ) async {
+    testWidgets('Mis consultas conserva el filtro al recargar', (tester) async {
       final app = await _start(tester, UserRole.socio);
       await app.go('/socio/consultas');
       const filter = Key('history-filter-specialty');
       expect(find.byKey(filter), findsOneWidget);
 
+      await _whileSpecialtiesRefresh(
+        app,
+        () => expect(find.byKey(filter), findsOneWidget),
+      );
       await _failSpecialtiesRefresh(app);
 
       expect(find.byKey(filter), findsOneWidget);
@@ -590,8 +614,8 @@ void main() {
       );
     });
 
-    testWidgets('el alta de médico conserva las especialidades si la recarga '
-        'falla', (tester) async {
+    testWidgets('el alta de médico conserva las especialidades al '
+        'recargar', (tester) async {
       final app = await _start(tester, UserRole.administrador);
       await app.go('/admin/usuarios/nuevo');
       await app.tap(find.byType(DropdownButtonFormField<UserRole>));
@@ -602,6 +626,13 @@ void main() {
         findsOneWidget,
       );
 
+      await _whileSpecialtiesRefresh(
+        app,
+        () => expect(
+          find.widgetWithText(CheckboxListTile, 'Cardiología'),
+          findsOneWidget,
+        ),
+      );
       await _failSpecialtiesRefresh(app);
 
       expect(
