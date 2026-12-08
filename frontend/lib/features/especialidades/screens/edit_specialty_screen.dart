@@ -20,10 +20,10 @@ class EditSpecialtyScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final id = this.id;
-    final current = id == null
-        ? const AsyncData<Specialty?>(null)
-        : ref.watch(editableSpecialtyProvider(id));
+    // Un id que no es un número no coincide con ninguna: se pide igual y se
+    // trata como no encontrada.
+    final provider = editableSpecialtyProvider(id ?? 0);
+    final current = ref.watch(provider);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -47,8 +47,7 @@ class EditSpecialtyScreen extends ConsumerWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton(
-                  onPressed: () =>
-                      ref.invalidate(editableSpecialtyProvider(id!)),
+                  onPressed: () => ref.invalidate(provider),
                   child: const Text('Reintentar'),
                 ),
               ),
