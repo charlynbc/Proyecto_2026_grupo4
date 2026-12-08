@@ -22,7 +22,8 @@ Estado del documento: **PROPUESTA del frontend**, 14/10/2026, rama `docs/contrat
 | Sesión renovable | El refresh token viaja en una cookie `HttpOnly`, `Secure`, `SameSite=Lax` del mismo origen. Nunca aparece en el cuerpo JSON. |
 | Estados de éxito | `200` lectura o acción correcta, `201` alta, `202` solicitud aceptada sin revelar resultado, `204` sin cuerpo. |
 | Quién es el usuario | El servidor deduce el socio, el funcionario o el médico del token. **Ningún endpoint recibe `socioId`, `medicoId` ni `funcionarioId` del propio usuario en la ruta ni en el cuerpo** (S06, S23, S13). |
-| Autorización | Se verifica en el servidor en cada pedido (RNF-05). Una cuenta inactivada o una sesión revocada recibe `401 NO_AUTENTICADO` en el pedido siguiente. La navegación del cliente según el rol es solo comodidad. |
+| Autorización | Se verifica en el servidor en cada pedido (RNF-05). Una cuenta inactivada o una sesión revocada recibe `401` en el pedido siguiente. Un token de acceso rechazado recibe el `401` sin cuerpo, solo con la cabecera `WWW-Authenticate`; `401 NO_AUTENTICADO` es la respuesta a un pedido sin token en un endpoint protegido. La navegación del cliente según el rol es solo comodidad. |
+| Token de acceso | Es un JWT que el cliente no necesita leer. Lleva el claim `sid` con el identificador de su sesión (texto, en decimal). El servidor rechaza con `401` sin cuerpo un token sin `sid`, como los emitidos antes de este cambio; el cliente renueva la sesión con la cookie y repite el pedido. |
 
 ### 1.2 Fechas, horas y zona horaria
 
@@ -291,9 +292,9 @@ Sin cuerpo. Revoca la sesión en el servidor y borra la cookie de renovación. E
 
 **Respuesta 204**, sin cuerpo.
 
-**Errores:** `401 NO_AUTENTICADO` si el token de acceso falta o no es válido (el cliente igualmente descarta sus credenciales).
+**Errores:** `401 NO_AUTENTICADO` si el token de acceso falta; `401` sin cuerpo si el servidor lo rechaza (el cliente igualmente descarta sus credenciales).
 
-**Comportamiento implementado:** requiere JWT de acceso mediante `Authorization: Bearer`; la cookie `refresh_token` se revoca si está presente, y se devuelve `204` borrando la cookie de renovación. No existe validación CSRF en `SecurityConfig` y **no se devuelve** `403 CSRF_INVALIDO`. La exigencia de CSRF para operaciones basadas en cookie de la arquitectura 8.3 sigue como **deuda de seguridad P-02**; resolverla requiere una decisión de arquitectura y coordinación con frontend, no solamente agregar un error al contrato.
+**Comportamiento implementado:** requiere JWT de acceso mediante `Authorization: Bearer`; se revocan la sesión del claim `sid` del token y, si está presente, la de la cookie `refresh_token`, y se devuelve `204` borrando la cookie de renovación. El token de acceso usado deja de servir desde el pedido siguiente. No existe validación CSRF en `SecurityConfig` y **no se devuelve** `403 CSRF_INVALIDO`. La exigencia de CSRF para operaciones basadas en cookie de la arquitectura 8.3 sigue como **deuda de seguridad P-02**; resolverla requiere una decisión de arquitectura y coordinación con frontend, no solamente agregar un error al contrato.
 
 <a id="e04"></a>
 #### #4 · `POST /api/auth/primer-ingreso/solicitar`
@@ -408,7 +409,7 @@ Cambia la contraseña del usuario autenticado. La identidad sale del JWT; el cli
 
 **Respuesta 204**, sin cuerpo.
 
-**Sesiones después del cambio (decisión del backend, el RF no la fija):** se revocan **todas las demás sesiones** de la cuenta; la sesión actual (la cookie de renovación que acompaña el pedido) sobrevive. Si el pedido no trae cookie, se revocan todas y el cliente tendrá que iniciar sesión de nuevo al vencer el access token. Dos cambios concurrentes sobre la misma cuenta se serializan (bloqueo de la fila): el segundo verifica la contraseña ya actualizada por el primero.
+**Sesiones después del cambio (decisión del backend, el RF no la fija):** se revocan **todas las demás sesiones** de la cuenta, y sus tokens de acceso dejan de servir en el pedido siguiente; la sesión actual (la cookie de renovación que acompaña el pedido) sobrevive. Si el pedido no trae cookie, se revocan todas, incluida la del token usado, que deja de servir de inmediato: el cliente tiene que iniciar sesión de nuevo. Dos cambios concurrentes sobre la misma cuenta se serializan (bloqueo de la fila): el segundo verifica la contraseña ya actualizada por el primero. Sin cookie, el segundo recibe `401` sin cuerpo si llega después de que el primero confirme.
 
 **Errores**
 
@@ -416,7 +417,7 @@ Cambia la contraseña del usuario autenticado. La identidad sale del JWT; el cli
 |---|---|---|
 | 400 | `VALIDACION` | Falta un campo o la contraseña nueva no cumple la longitud. |
 | 400 | `CONTRASENA_ACTUAL_INCORRECTA` | La contraseña actual no coincide. No es un `401` para que el cliente no dispare el flujo de refresh (5.1). |
-| 401 | `NO_AUTENTICADO` | Sin sesión válida, o la cuenta fue inactivada. |
+| 401 | `NO_AUTENTICADO` | El pedido no trae token de acceso. Un token rechazado (vencido, de una sesión revocada o de una cuenta inactivada) recibe `401` sin cuerpo. |
 
 ### 3.2 Catálogos de apoyo
 
@@ -2348,7 +2349,7 @@ Edita los datos personales permitidos. La identidad sale del JWT: nadie edita la
 | Status | `code` | Cuándo |
 |---|---|---|
 | 400 | `VALIDACION` | Cuerpo vacío de cambios, campo protegido o desconocido, formato inválido, teléfono de más de 30 caracteres, correo inválido. |
-| 401 | `NO_AUTENTICADO` | Sin sesión válida, o la cuenta fue inactivada. |
+| 401 | `NO_AUTENTICADO` | El pedido no trae token de acceso. Un token rechazado (vencido, de una sesión revocada o de una cuenta inactivada) recibe `401` sin cuerpo. |
 
 <a id="e50"></a>
 #### #50 · `POST /api/auth/cambio-correo/confirmar`
@@ -3279,7 +3280,7 @@ Todo lo que los requerimientos, los casos de uso y el Diseño no resuelven. **No
 | P-32 | Cosas del contrato que ninguna pantalla dibuja: #14 (configuración semanal, sin acceso desde 6.1.4); #19 (detalle de consulta, las tarjetas de 6.2.4 ya traen todo); #20 (sin botón de cancelar); #32, #33 y #73 (sin pantalla de notificaciones ni de permiso de push); paginación de #12, #15, #18, #21 y #28 (ningún mockup tiene paginador); `orden` y `sentido` de #12 y #28; `cantidadPases` de #21; `cantidadReservados` de #29. Y a la inversa, hay un círculo sin rótulo arriba a la derecha de las pantallas móviles: ¿es perfil, notificaciones, otro? | #12, #14, #15, #18 a #21, #28, #29, #32, #33, #73 | usa los parámetros por defecto, sin controles de paginación ni de orden, hasta que se definan las pantallas. |
 | P-33 | Los textos de los mockups están en **usted** ("Revise su cédula y contraseña", "Elija otro número disponible") y los mensajes de este contrato están en **vos** ("Elegí otro", "Pedí uno nuevo", "No podés registrar"). Los mockups dan además textos exactos: login ("Los datos ingresados no son correctos. Revise su cédula y contraseña."), aviso ("El socio no tiene consultas agendadas para hoy.", "No puede registrar su propio aviso de llegada.") y agenda ("Otro socio agendó este número antes. Elija otro número disponible."). ¿Qué registro y qué textos devuelve el servidor en `message`? | todos los `message` | muestra el `message` tal como llega. |
 | P-34 | El enlace del correo de primer ingreso (#4, CU 3.1.2 paso 7). El cliente lo espera en `/primer-ingreso?token=<token>` y, al abrirse, no sabe si es de un socio o de un empleado: el token no dice el acceso. El cliente web usa rutas sin `#`, así que la dirección real es `https://<host>/primer-ingreso?token=<token>` y el servidor responde el `index.html` en esa ruta. ¿Qué dirección arma el backend en el correo? | #4, #5 | acepta `/primer-ingreso?token=`; si el enlace falla ofrece pedir otro eligiendo el acceso. |
-| P-35 | Sesión caída: `401 NO_AUTENTICADO` o `401 SESION_INVALIDA` valen igual para sesión vencida, revocada o cuenta inactivada. Al cliente le conviene decirle algo distinto a una persona cuya cuenta fue inactivada (que pida ayuda a la institución). ¿Se agrega un código aparte para la cuenta inactivada? Complementa P-05. | #2 y todo endpoint protegido | muestra un solo aviso que cubre las tres causas y sugiere comunicarse con la institución si no puede ingresar. |
+| P-35 | Sesión caída: un token de acceso rechazado recibe `401` sin cuerpo y la renovación responde `401 REFRESH_INVALIDO` (`REFRESH_FALTANTE` si no hay cookie), así que sesión vencida, revocada y cuenta inactivada se ven igual. Al cliente le conviene decirle algo distinto a una persona cuya cuenta fue inactivada (que pida ayuda a la institución). ¿Se agrega un código aparte para la cuenta inactivada? Complementa P-05. | #2 y todo endpoint protegido | muestra un solo aviso que cubre las tres causas y sugiere comunicarse con la institución si no puede ingresar. |
 | P-36 | Suspensión (S08): si la cantidad de consultas a cancelar cambia entre la vista previa (#23) y la confirmación (#24), ¿el `409 CONFIRMACION_DESACTUALIZADA` trae la nueva vista previa? **Propuesta:** sí, con el formato de `VistaPreviaSuspensionDTO` de #23, para que el cliente la muestre sin otra llamada. | #23, #24 | ante el 409 vuelve a llamar #23 y pide una nueva confirmación. |
 | P-37 | `suspenderFechas` del Diseño (`filtro`, `ids`, `cantidadConfirmada`) no incluye `observacion`, pero la secuencia S08 sí la usa para el aviso a los socios. **Propuesta:** mantener `observacion` (opcional) en #24. | #24 | envía `observacion` si el funcionario la escribe. |
 | P-38 | S18 muestra `crearConsultorio(número, nombre)` sin ubicación, y RF-33 pide nombre o número único y ubicación. El contrato (#9) usa `nombre` y `ubicacion`. ¿Qué campos lleva el alta? | #9 | envía `nombre` y `ubicacion`, como el contrato. |
