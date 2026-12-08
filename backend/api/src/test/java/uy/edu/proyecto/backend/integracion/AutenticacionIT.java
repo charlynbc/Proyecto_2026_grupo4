@@ -41,6 +41,22 @@ class AutenticacionIT extends BaseIntegracionIT {
                 JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
     }
 
+    /** Token bien firmado y sin vencer; con sid null no lleva ese claim. */
+    private String tokenFirmado(long cuenta, String rol, Long sid) {
+        Instant ahora = Instant.now();
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+                .issuer("grupo4-api")
+                .subject(Long.toString(cuenta))
+                .claim("role", rol)
+                .issuedAt(ahora)
+                .expiresAt(ahora.plusSeconds(900));
+        if (sid != null) {
+            claims.claim("sid", Long.toString(sid));
+        }
+        return jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).build(), claims.build())).getTokenValue();
+    }
+
     /** Ruta de solo lectura abierta a cualquier cuenta autenticada. */
     private static final String RUTA_PROTEGIDA = "/api/especialidades";
 
@@ -259,6 +275,36 @@ class AutenticacionIT extends BaseIntegracionIT {
 
         assertEquals(401, get(RUTA_PROTEGIDA, acceso).estado(),
                 "Sin cookie se revocan todas las sesiones, incluida la del token usado");
+    }
+
+    @Test
+    void logoutSinCookieDejaSinEfectoElTokenUsado() {
+        String acceso = tokenSocio(ciSocio1);
+        assertEquals(200, get(RUTA_PROTEGIDA, acceso).estado());
+
+        assertEquals(204, post("/api/auth/logout", acceso, null).estado());
+
+        assertEquals(401, get(RUTA_PROTEGIDA, acceso).estado(),
+                "Sin cookie se revoca igual la sesion del token");
+        assertEquals(0, sesionesActivas(idSocio1));
+    }
+
+    @Test
+    void tokenSinSidEsRechazado() {
+        long sesion = sembrarSesion(idSocio1);
+        assertEquals(200, get(RUTA_PROTEGIDA, tokenFirmado(idSocio1, "SOCIO", sesion)).estado());
+
+        assertEquals(401, get(RUTA_PROTEGIDA, tokenFirmado(idSocio1, "SOCIO", null)).estado(),
+                "Un token que no dice a que sesion pertenece no debe servir");
+    }
+
+    @Test
+    void tokenConSidDeOtraCuentaEsRechazado() {
+        long sesionAjena = sembrarSesion(idSocio2);
+        assertEquals(200, get(RUTA_PROTEGIDA, tokenFirmado(idSocio2, "SOCIO", sesionAjena)).estado());
+
+        assertEquals(401, get(RUTA_PROTEGIDA, tokenFirmado(idSocio1, "SOCIO", sesionAjena)).estado(),
+                "La sesion tiene que ser de la cuenta del token");
     }
 
     @Test
