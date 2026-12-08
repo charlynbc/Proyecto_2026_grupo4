@@ -190,6 +190,8 @@ class _AvailabilityScreenState extends ConsumerState<AvailabilityScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ...specialties.when(
+              skipLoadingOnReload: true,
+              skipError: true,
               loading: () => const [Center(child: CircularProgressIndicator())],
               error: (error, _) => [
                 Text(

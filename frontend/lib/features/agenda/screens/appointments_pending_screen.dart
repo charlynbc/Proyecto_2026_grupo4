@@ -310,6 +310,8 @@ class _AppointmentsPendingScreenState
         ),
         const SizedBox(height: 8),
         specialties.when(
+          skipLoadingOnReload: true,
+          skipError: true,
           loading: () => const LinearProgressIndicator(),
           error: (error, _) => Text(
             'No se pudieron cargar las especialidades: ${apiMessageOf(error)}',

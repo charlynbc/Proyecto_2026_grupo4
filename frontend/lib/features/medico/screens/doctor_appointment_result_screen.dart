@@ -315,6 +315,8 @@ class _DoctorAppointmentResultScreenState
           ),
         ),
       specialties.when(
+        skipLoadingOnReload: true,
+        skipError: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -2,6 +2,8 @@
 // no pasan de una cuenta a la otra y las pantallas de corrección piden sus
 // propios datos. App real (`MyApp`) con repositorios falsos que cuentan los
 // pedidos.
+import 'dart:async';
+
 import 'package:agenda_medica/core/config/app_config.dart';
 import 'package:agenda_medica/core/fakes/fake_admin_database.dart';
 import 'package:agenda_medica/core/network/api_exception.dart';
@@ -29,6 +31,9 @@ class _Requests {
   int clinics = 0;
   int specialtyFailures = 0;
   bool failClinics = false;
+
+  /// Si no es `null`, los consultorios no responden hasta que se completa.
+  Completer<void>? clinicsGate;
 }
 
 class _Specialties extends FakeSpecialtyRepository {
@@ -55,6 +60,7 @@ class _Clinics extends FakeClinicRepository {
   @override
   Future<List<Clinic>> list() async {
     requests.clinics++;
+    await requests.clinicsGate?.future;
     if (requests.failClinics) throw const ApiException();
     return super.list();
   }
@@ -232,6 +238,26 @@ Future<List<String>> _storedSpecialties(_App app) async {
       );
   await app.settle();
   return names;
+}
+
+/// Cuántos desplegables en pantalla ofrecen "Cardiología".
+int _dropdownsWithCardiology(WidgetTester tester) => find
+    .byWidgetPredicate(
+      (widget) =>
+          widget is DropdownButton &&
+          (widget.items ?? const []).any((item) {
+            final child = item.child;
+            return child is Text && child.data == 'Cardiología';
+          }),
+    )
+    .evaluate()
+    .length;
+
+/// Recarga el catálogo de especialidades y hace que la recarga falle.
+Future<void> _failSpecialtiesRefresh(_App app) async {
+  app.requests.specialtyFailures = 1;
+  app.container.invalidate(specialtiesProvider);
+  await app.settle();
 }
 
 const _newShift = '/funcionario/turnos/nuevo';
@@ -504,6 +530,103 @@ void main() {
 
       final saved = app.db.clinics.singleWhere((c) => c.id == 2);
       expect((saved.name, saved.location), ('Consultorio 8', 'Piso 9'));
+    });
+  });
+
+  group('con datos cargados, un refresco no los saca de la pantalla', () {
+    for (final (name, role, location, tab) in const [
+      ('Disponibilidad', UserRole.socio, '/socio/disponibilidad', null),
+      ('Atenciones', UserRole.medico, '/medico/atenciones', null),
+      ('Resultado de la consulta', UserRole.medico, _result, null),
+      ('Nuevo turno', UserRole.funcionario, _newShift, null),
+      (
+        'Estadísticas de pases',
+        UserRole.administrador,
+        '/admin/estadisticas',
+        'stats-tab-referrals',
+      ),
+      (
+        'Estadísticas de franjas',
+        UserRole.administrador,
+        '/admin/estadisticas',
+        'stats-tab-time-slots',
+      ),
+    ]) {
+      testWidgets('$name conserva las especialidades si la recarga falla', (
+        tester,
+      ) async {
+        final app = await _start(tester, role);
+        await app.go(location);
+        if (tab != null) await app.tap(find.byKey(Key(tab)));
+        final before = _dropdownsWithCardiology(tester);
+        expect(before, greaterThan(0));
+
+        await _failSpecialtiesRefresh(app);
+
+        expect(_dropdownsWithCardiology(tester), before);
+        expect(find.text('Reintentar'), findsNothing);
+      });
+    }
+
+    // Su filtro ofrece las especialidades del historial del socio, así que se
+    // mira el desplegable por su clave.
+    testWidgets('Mis consultas conserva el filtro si la recarga falla', (
+      tester,
+    ) async {
+      final app = await _start(tester, UserRole.socio);
+      await app.go('/socio/consultas');
+      const filter = Key('history-filter-specialty');
+      expect(find.byKey(filter), findsOneWidget);
+
+      await _failSpecialtiesRefresh(app);
+
+      expect(find.byKey(filter), findsOneWidget);
+      expect(
+        find.textContaining('No se pudieron cargar las especialidades'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('el alta de médico conserva las especialidades si la recarga '
+        'falla', (tester) async {
+      final app = await _start(tester, UserRole.administrador);
+      await app.go('/admin/usuarios/nuevo');
+      await app.tap(find.byType(DropdownButtonFormField<UserRole>));
+      await tester.tap(find.text('Médico').last);
+      await app.settle();
+      expect(
+        find.widgetWithText(CheckboxListTile, 'Cardiología'),
+        findsOneWidget,
+      );
+
+      await _failSpecialtiesRefresh(app);
+
+      expect(
+        find.widgetWithText(CheckboxListTile, 'Cardiología'),
+        findsOneWidget,
+      );
+      expect(find.text('Reintentar'), findsNothing);
+    });
+
+    testWidgets('el diálogo no muestra el giro mientras se recargan los '
+        'consultorios', (tester) async {
+      final app = await _start(tester, UserRole.funcionario);
+      await app.go('/funcionario/turnos/configuracion/1');
+      await app.tap(find.byKey(const Key('weekly-shift-change-clinic')));
+      final gate = Completer<void>();
+      app.requests.clinicsGate = gate;
+
+      app.container.invalidate(clinicsProvider);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.byKey(const Key('weekly-shift-clinic-select')),
+        findsOneWidget,
+      );
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      gate.complete();
+      await app.settle();
     });
   });
 }

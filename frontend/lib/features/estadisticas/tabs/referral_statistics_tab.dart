@@ -106,6 +106,8 @@ class _ReferralStatisticsTabState extends ConsumerState<ReferralStatisticsTab>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           specialties.when(
+            skipLoadingOnReload: true,
+            skipError: true,
             loading: () => const Text('Cargando especialidades'),
             error: (_, _) => Column(
               children: [
