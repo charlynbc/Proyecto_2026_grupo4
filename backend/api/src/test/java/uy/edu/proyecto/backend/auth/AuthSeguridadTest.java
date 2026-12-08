@@ -103,16 +103,17 @@ class AuthSeguridadTest {
                 "SOCIO", "FUNCIONARIO", "MEDICO", "ADMINISTRADOR"
         }) {
             mockMvc.perform(post("/api/auth/logout")
-                            .with(jwt().authorities(
-                                    new SimpleGrantedAuthority("ROLE_" + rol)
-                            ))
+                            .with(jwt().jwt(token -> token.subject("91").claim("sid", "7"))
+                                    .authorities(
+                                            new SimpleGrantedAuthority("ROLE_" + rol)
+                                    ))
                             .cookie(new jakarta.servlet.http.Cookie(
                                     "refresh_token", "v2.refresh"
                             )))
                     .andExpect(status().isNoContent());
         }
 
-        verify(authService, times(4)).logout("v2.refresh");
+        verify(authService, times(4)).logout("v2.refresh", 91L, 7L);
     }
 
     @Test

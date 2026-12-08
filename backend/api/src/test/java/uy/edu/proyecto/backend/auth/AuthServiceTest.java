@@ -45,10 +45,10 @@ class AuthServiceTest {
         when(cuentaAuthRepository.buscarParaLogin("67890127", "SOCIO"))
                 .thenReturn(Optional.of(cuenta));
         when(passwordEncoder.matches("secreto", "hash")).thenReturn(true);
-        when(jwtService.generar(12L, "SOCIO")).thenReturn("jwt");
+        when(jwtService.generar(12L, "SOCIO", 40L)).thenReturn("jwt");
         when(jwtService.getExpirationSeconds()).thenReturn(900L);
         when(sesionTokenService.emitir(12L))
-                .thenReturn(new SesionTokenService.Emitido("v2.refresh", 604800L));
+                .thenReturn(new SesionTokenService.Emitido("v2.refresh", 604800L, 40L));
 
         AuthResult result = service.login(
                 new LoginRequest("67890127", "secreto", "SOCIO", "ANDROID")
@@ -73,9 +73,9 @@ class AuthServiceTest {
         when(cuentaAuthRepository.buscarParaLogin("67890127", "SOCIO"))
                 .thenReturn(Optional.of(cuenta));
         when(passwordEncoder.matches("secreto", "hash")).thenReturn(true);
-        when(jwtService.generar(12L, "SOCIO")).thenReturn("jwt");
+        when(jwtService.generar(12L, "SOCIO", 40L)).thenReturn("jwt");
         when(sesionTokenService.emitir(12L))
-                .thenReturn(new SesionTokenService.Emitido("v2.refresh", 604800L));
+                .thenReturn(new SesionTokenService.Emitido("v2.refresh", 604800L, 40L));
 
         AuthResult result = service.login(
                 new LoginRequest("67890127", "secreto", "SOCIO", null)
@@ -127,10 +127,10 @@ class AuthServiceTest {
         when(cuentaAuthRepository.buscarParaLogin("67890127", "EMPLEADO"))
                 .thenReturn(Optional.of(cuenta));
         when(passwordEncoder.matches("secreto", "hash")).thenReturn(true);
-        when(jwtService.generar(25L, "FUNCIONARIO")).thenReturn("jwt-empleado");
+        when(jwtService.generar(25L, "FUNCIONARIO", 40L)).thenReturn("jwt-empleado");
         when(jwtService.getExpirationSeconds()).thenReturn(900L);
         when(sesionTokenService.emitir(25L))
-                .thenReturn(new SesionTokenService.Emitido("v2.refresh", 604800L));
+                .thenReturn(new SesionTokenService.Emitido("v2.refresh", 604800L, 40L));
 
         AuthResult result = service.login(
                 new LoginRequest("67890127", "secreto", "EMPLEADO", "WEB")
@@ -138,7 +138,7 @@ class AuthServiceTest {
 
         assertEquals("FUNCIONARIO", result.response().role());
         assertEquals("Luis", result.response().nombre());
-        verify(jwtService).generar(25L, "FUNCIONARIO");
+        verify(jwtService).generar(25L, "FUNCIONARIO", 40L);
     }
 
     @Test
@@ -226,10 +226,10 @@ class AuthServiceTest {
                 "MEDICO"
         );
         when(sesionTokenService.rotar("v2.refresh-anterior"))
-                .thenReturn(new SesionTokenService.Rotado(12L, "v2.refresh-nuevo"));
+                .thenReturn(new SesionTokenService.Rotado(12L, 41L, "v2.refresh-nuevo"));
         when(cuentaAuthRepository.buscarHabilitadaPorId(12L))
                 .thenReturn(Optional.of(cuenta));
-        when(jwtService.generar(12L, "MEDICO")).thenReturn("jwt-renovado");
+        when(jwtService.generar(12L, "MEDICO", 41L)).thenReturn("jwt-renovado");
         when(jwtService.getExpirationSeconds()).thenReturn(900L);
 
         AuthResult result = service.refresh("v2.refresh-anterior");
@@ -237,6 +237,14 @@ class AuthServiceTest {
         assertEquals("jwt-renovado", result.response().token());
         assertEquals("MEDICO", result.response().role());
         assertEquals("v2.refresh-nuevo", result.refreshToken());
+    }
+
+    @Test
+    void cerrarSesionRevocaLaDeLaCookieYLaDelTokenDeAcceso() {
+        service.logout("v2.refresh", 12L, 40L);
+
+        verify(sesionTokenService).revocar("v2.refresh");
+        verify(sesionTokenService).revocarSesion(40L, 12L);
     }
 
     @Test
