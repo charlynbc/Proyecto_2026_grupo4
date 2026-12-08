@@ -169,7 +169,7 @@ aplica al reiniciar el servicio, sin reconstruirlo.
 | `PARAM_PASE_VIGENCIA_INICIAL_DIAS` | no | 90 | Vigencia de un pase si el médico no indica otra, en días. |
 | `PARAM_PASE_VIGENCIA_MINIMA_DIAS` | no | 1 | Vigencia mínima que el médico puede fijar, en días. |
 | `PARAM_PASE_VIGENCIA_MAXIMA_DIAS` | no | 365 | Vigencia máxima que el médico puede fijar, en días. |
-| `PARAM_RECORDATORIO_ANTELACION_HORAS` | no | 24 | Antelación del recordatorio de consulta, en horas. `RecordatorioConsultaService` la lee y el recordatorio de cada consulta Agendada se programa con esa antelación. |
+| `PARAM_RECORDATORIO_ANTELACION_HORAS` | no | 24 | Antelación con la que se programa el recordatorio de una consulta, en horas. Si la consulta se agenda con menos anticipación, no se genera. |
 | `PASSWORD_MIN_LENGTH` | no | 8 | Largo mínimo de la contraseña. |
 | `FIRST_LOGIN_TOKEN_VALIDITY_HOURS` | no | 24 | Vigencia del enlace de primer ingreso, en horas. |
 | `RECOVERY_TOKEN_VALIDITY_HOURS` | no | 24 | Vigencia del enlace de recuperación de contraseña, en horas. |
