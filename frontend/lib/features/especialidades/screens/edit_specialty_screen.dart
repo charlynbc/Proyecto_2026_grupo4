@@ -6,13 +6,13 @@ import '../../../core/forms/submit_state.dart';
 import '../../../core/widgets/centered_content.dart';
 import '../models/specialty.dart';
 import '../providers/correct_specialty_controller.dart';
-import '../providers/specialties_provider.dart';
+import '../providers/editable_specialty_provider.dart';
 import '../repositories/specialty_correction_repository.dart';
 import 'specialties_screen.dart';
 
 /// Corrección del nombre y de la exigencia de pase de una especialidad
-/// (RF-38). Busca la especialidad por [id] en el catálogo; un [id] que no es
-/// un número válido o que no está se trata como no encontrada.
+/// (RF-38). Pide la especialidad [id] al abrirse; un [id] que no es un número
+/// válido o que no está se trata como no encontrada.
 class EditSpecialtyScreen extends ConsumerWidget {
   const EditSpecialtyScreen({super.key, required this.id});
 
@@ -20,7 +20,10 @@ class EditSpecialtyScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final catalog = ref.watch(specialtiesProvider);
+    final id = this.id;
+    final current = id == null
+        ? const AsyncData<Specialty?>(null)
+        : ref.watch(editableSpecialtyProvider(id));
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -30,11 +33,7 @@ class EditSpecialtyScreen extends ConsumerWidget {
         ),
         title: const Text('Corregir especialidad'),
       ),
-      body: catalog.when(
-        // Guardar invalida el catálogo: el formulario no tiene que
-        // desaparecer mientras se vuelve a pedir.
-        skipLoadingOnReload: true,
-        skipLoadingOnRefresh: true,
+      body: current.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => CenteredContent(
           child: Column(
@@ -48,15 +47,15 @@ class EditSpecialtyScreen extends ConsumerWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton(
-                  onPressed: () => ref.invalidate(specialtiesProvider),
+                  onPressed: () =>
+                      ref.invalidate(editableSpecialtyProvider(id!)),
                   child: const Text('Reintentar'),
                 ),
               ),
             ],
           ),
         ),
-        data: (items) {
-          final specialty = items.where((item) => item.id == id).firstOrNull;
+        data: (specialty) {
           if (specialty == null) return const _NotFound();
           return CenteredContent(
             child: _EditSpecialtyForm(
