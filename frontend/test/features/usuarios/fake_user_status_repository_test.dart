@@ -213,7 +213,7 @@ void main() {
         throwsA(
           _failure(
             UserStatusFailure.duplicateStaff,
-            'Ya hay otra cuenta de empleado habilitada con esa CI.',
+            'Ya hay otra cuenta de empleado habilitada con esa cédula.',
           ),
         ),
       );

@@ -716,7 +716,7 @@ void main() {
       expect(_dialog, findsOneWidget);
       expect(
         _textOf(tester, _error),
-        'Ya hay otra cuenta de empleado habilitada con esa CI.',
+        'Ya hay otra cuenta de empleado habilitada con esa cédula.',
       );
       expect(_help, findsNothing);
     });
@@ -834,7 +834,7 @@ void main() {
         expect(_onPressed(tester, _confirm), isNull);
         expect(_onPressed(tester, _cancel), isNotNull);
         expect(
-          find.text('Ya hay otra cuenta de empleado habilitada con esa CI.'),
+          find.text('Ya hay otra cuenta de empleado habilitada con esa cédula.'),
           findsOneWidget,
         );
         expect(_help, findsNothing);
