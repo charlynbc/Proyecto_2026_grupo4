@@ -42,7 +42,7 @@ class FakeUserStatusRepository implements UserStatusRepository {
     if (id == _adminId) {
       throw const UserStatusException(
         UserStatusFailure.ownAccount,
-        'No puede inactivar su propia cuenta',
+        'No podés inactivar tu propia cuenta',
       );
     }
     final account = _employee(id);
@@ -71,7 +71,7 @@ class FakeUserStatusRepository implements UserStatusRepository {
     if (id == _adminId) {
       throw const UserStatusException(
         UserStatusFailure.ownAccount,
-        'No puede reactivar su propia cuenta',
+        'No podés reactivar tu propia cuenta',
       );
     }
     final account = _employee(id);
