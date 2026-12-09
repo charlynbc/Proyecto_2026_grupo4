@@ -749,7 +749,7 @@ void main() {
         final loadsBefore = h.users.listCalls;
         h.status.error = const UserStatusException(
           UserStatusFailure.ownAccount,
-          'No puede inactivar su propia cuenta',
+          'No podés inactivar tu propia cuenta',
         );
         await _open(tester, 2);
         await _choose(tester, _deactivate(2));
@@ -757,7 +757,7 @@ void main() {
         await _tapConfirm(tester);
 
         expect(_dialog, findsOneWidget);
-        expect(_textOf(tester, _error), 'No puede inactivar su propia cuenta');
+        expect(_textOf(tester, _error), 'No podés inactivar tu propia cuenta');
         expect(_help, findsNothing);
         expect(h.users.listCalls, loadsBefore);
         expect(_tableStates(tester)[2], ('Pereira, Bruno', 'Activo'));

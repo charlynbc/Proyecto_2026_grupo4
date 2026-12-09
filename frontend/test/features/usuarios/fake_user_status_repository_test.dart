@@ -133,7 +133,7 @@ void main() {
       throwsA(
         _failure(
           UserStatusFailure.ownAccount,
-          'No puede inactivar su propia cuenta',
+          'No podés inactivar tu propia cuenta',
         ),
       ),
     );
@@ -148,7 +148,7 @@ void main() {
       throwsA(
         _failure(
           UserStatusFailure.ownAccount,
-          'No puede reactivar su propia cuenta',
+          'No podés reactivar tu propia cuenta',
         ),
       ),
     );
