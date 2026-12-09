@@ -146,6 +146,13 @@ final goRouterProvider = Provider<GoRouter>((ref) {
   final refreshListenable = _SessionRefreshListenable(ref);
   ref.onDispose(refreshListenable.dispose);
 
+  // En la web la barra de direcciones muestra la pantalla de arriba, también
+  // la abierta con `push` (un detalle sobre su listado). Sin esto mostraría el
+  // listado. Las rutas empujadas son todas rutas declaradas, así que cada
+  // dirección se puede volver a abrir. Es un valor global de go_router y no
+  // cambia la pila ni el botón Atrás.
+  GoRouter.optionURLReflectsImperativeAPIs = true;
+
   return GoRouter(
     initialLocation: '/',
     refreshListenable: refreshListenable,
