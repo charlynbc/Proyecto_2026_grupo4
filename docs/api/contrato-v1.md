@@ -230,7 +230,7 @@ Cada endpoint indica: roles, RF, operación del Diseño, parámetros, respuesta 
 { "ci": "45678911", "password": "claveSegura1", "acceso": "SOCIO" }
 ```
 
-**Qué se devuelve y cuándo.** Responde `200` solo si se cumplen **todas** estas condiciones: existe una cuenta para esa CI **en ese acceso**, la contraseña coincide, la cuenta está habilitada y completó el primer ingreso. En cualquier otro caso responde **siempre la misma respuesta**, el mismo `401 CREDENCIALES_INVALIDAS` con el mismo mensaje: CI inexistente, contraseña incorrecta, cuenta inactivada, cuenta pendiente de primer ingreso, o CI de empleado probada en el acceso de socios (y al revés). El rol de la sesión lo fija la cuenta, no la pantalla (S01). El cliente no puede deducir cuál de los datos falló ni si la cuenta existe (RF-01, RNF-10).
+**Qué se devuelve y cuándo.** Responde `200` solo si se cumplen **todas** estas condiciones: existe una cuenta para esa cédula **en ese acceso**, la contraseña coincide, la cuenta está habilitada y completó el primer ingreso. En cualquier otro caso responde **siempre la misma respuesta**, el mismo `401 CREDENCIALES_INVALIDAS` con el mismo mensaje: CI inexistente, contraseña incorrecta, cuenta inactivada, cuenta pendiente de primer ingreso, o CI de empleado probada en el acceso de socios (y al revés). El rol de la sesión lo fija la cuenta, no la pantalla (S01). El cliente no puede deducir cuál de los datos falló ni si la cuenta existe (RF-01, RNF-10).
 
 **Respuesta 200** (`SesionDTO`, con el `TokenDTO` de `emitirJWT` aplanado)
 
@@ -1312,7 +1312,7 @@ Reactiva turnos suspendidos sin modificar médico, especialidad, fecha, consulto
 - **Roles:** FUNCIONARIO.
 - **RF:** RF-16. **Diseño:** sin operación propia; derivado de S10 (`buscarAgendadasHoy(ci)`). **Estado:** PROPUESTA.
 
-Devuelve las consultas **en `AGENDADA` de hoy** del socio con esa CI (mismo criterio que `buscarAgendadasHoy(ci)`) y, en `llegada`, la llegada de hoy si ya se registró, para que el cliente no ofrezca registrarla otra vez.
+Devuelve las consultas **en `AGENDADA` de hoy** del socio con esa cédula (mismo criterio que `buscarAgendadasHoy(ci)`) y, en `llegada`, la llegada de hoy si ya se registró, para que el cliente no ofrezca registrarla otra vez.
 
 | Parámetro | Tipo | Obligatorio | Notas |
 |---|---|---|---|
@@ -2404,7 +2404,7 @@ Aplica el cambio de correo pendiente. El enlace es de un solo uso, válido 24 ho
 }
 ```
 
-**Qué pasa después (interno y asíncrono, igual que #4):** si existe una cuenta habilitada y activada para esa CI en ese acceso, se envía al correo de la cuenta un enlace de un solo uso válido por 24 horas (`RECOVERY_URL + "?token=<token>"`, por defecto `http://localhost:5173/recuperacion`). El token es aleatorio de 256 bits y solo se guarda su hash SHA-256 (tabla `enlace_cuenta`, tipo `RECUPERACION`, separado de `PRIMER_INGRESO` y `CAMBIO_CORREO`). Si la CI figura en el padrón pero la cuenta todavía no se activó, el correo indica que debe usar "Es mi primera vez" (RF-05). Si la cuenta fue inactivada por un administrador, no se envía nada (mismo criterio que RF-02).
+**Qué pasa después (interno y asíncrono, igual que #4):** si existe una cuenta habilitada y activada para esa cédula en ese acceso, se envía al correo de la cuenta un enlace de un solo uso válido por 24 horas (`RECOVERY_URL + "?token=<token>"`, por defecto `http://localhost:5173/recuperacion`). El token es aleatorio de 256 bits y solo se guarda su hash SHA-256 (tabla `enlace_cuenta`, tipo `RECUPERACION`, separado de `PRIMER_INGRESO` y `CAMBIO_CORREO`). Si la CI figura en el padrón pero la cuenta todavía no se activó, el correo indica que debe usar "Es mi primera vez" (RF-05). Si la cuenta fue inactivada por un administrador, no se envía nada (mismo criterio que RF-02).
 
 **Anti-abuso (decisión del backend, el RF no lo fija):** si la cuenta ya tiene un enlace vigente creado hace menos de 60 segundos, no se genera ni envía otro; la respuesta es la misma. Pasado ese plazo, pedir uno nuevo invalida los anteriores. Así un pedido repetido no bombardea el correo ni invalida el enlace que ya viaja.
 
