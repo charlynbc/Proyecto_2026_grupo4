@@ -102,14 +102,7 @@ List<MedicalHistoryEntry> _twoEntries() => [
 ];
 
 void main() {
-  test('la ruta codifica el nombre del paciente', () {
-    expect(
-      doctorPatientHistoryLocation(101, patientName: 'Ana Pérez'),
-      '/medico/pacientes/101/historia?paciente=Ana%20P%C3%A9rez',
-    );
-  });
-
-  test('la ruta no agrega un nombre ausente', () {
+  test('la ruta no lleva el nombre del paciente', () {
     expect(doctorPatientHistoryLocation(101), '/medico/pacientes/101/historia');
   });
 

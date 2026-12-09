@@ -481,6 +481,23 @@ void main() {
       await app.close();
     });
 
+    testWidgets('renovar la sesión conserva el nombre del paciente', (
+      tester,
+    ) async {
+      final app = await _start(tester, UserRole.medico);
+      await app.openShift();
+      await app.tap(find.byKey(const Key('patient-history-501')));
+
+      app.container
+          .read(sessionProvider.notifier)
+          .setAuthenticated(accessToken: 'otro-token', role: UserRole.medico);
+      await _settle(tester);
+
+      expect(find.byType(DoctorPatientHistoryScreen), findsOneWidget);
+      expect(_in(DoctorPatientHistoryScreen, 'Ana Pérez'), findsWidgets);
+      await app.close();
+    });
+
     testWidgets('Atrás y Adelante conservan el nombre del paciente', (
       tester,
     ) async {

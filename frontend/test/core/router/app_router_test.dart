@@ -545,11 +545,7 @@ void main() {
   });
 
   group('área del médico: resultado de la consulta', () {
-    test('la ruta del resultado la arma con el nombre codificado', () {
-      expect(
-        doctorResultLocation(15, patientName: 'Carlos Rodríguez'),
-        '/medico/consultas/15/resultado?paciente=Carlos%20Rodr%C3%ADguez',
-      );
+    test('la ruta del resultado no lleva el nombre del paciente', () {
       expect(doctorResultLocation(15), '/medico/consultas/15/resultado');
     });
 
@@ -577,11 +573,10 @@ void main() {
       final container = await pumpApp(tester);
       await _loginAs(tester, container, UserRole.medico);
 
-      await goTo(
-        tester,
-        container,
-        '/medico/consultas/15/resultado?paciente=Carlos%20Rodr%C3%ADguez',
-      );
+      container
+          .read(goRouterProvider)
+          .go('/medico/consultas/15/resultado', extra: 'Carlos Rodríguez');
+      await tester.pumpAndSettle();
 
       expect(find.byType(DoctorAppointmentResultScreen), findsOneWidget);
       final screen = tester.widget<DoctorAppointmentResultScreen>(
@@ -595,15 +590,23 @@ void main() {
       container.invalidate(doctorAgendaControllerProvider);
     });
 
-    testWidgets('sin ?paciente= la pantalla abre sin nombre', (tester) async {
+    testWidgets('por la dirección sola la pantalla abre sin nombre', (
+      tester,
+    ) async {
       final container = await pumpApp(tester);
       await _loginAs(tester, container, UserRole.medico);
 
-      await goTo(tester, container, '/medico/consultas/15/resultado');
+      // Un enlace viejo con ?paciente= tampoco pone el nombre: ya no se lee.
+      await goTo(
+        tester,
+        container,
+        '/medico/consultas/15/resultado?paciente=Carlos',
+      );
 
       final screen = tester.widget<DoctorAppointmentResultScreen>(
         find.byType(DoctorAppointmentResultScreen),
       );
+      expect(screen.appointmentId, 15);
       expect(screen.patientName, isNull);
       await unmountApp(tester);
       container.invalidate(doctorAgendaControllerProvider);
@@ -662,11 +665,10 @@ void main() {
       final container = await pumpApp(tester);
       await _loginAs(tester, container, UserRole.medico);
 
-      await goTo(
-        tester,
-        container,
-        '/medico/pacientes/101/historia?paciente=Ana%20P%C3%A9rez',
-      );
+      container
+          .read(goRouterProvider)
+          .go('/medico/pacientes/101/historia', extra: 'Ana Pérez');
+      await tester.pumpAndSettle();
 
       expect(find.byType(DoctorPatientHistoryScreen), findsOneWidget);
       final screen = tester.widget<DoctorPatientHistoryScreen>(
@@ -700,11 +702,10 @@ void main() {
       await _loginAs(tester, container, UserRole.medico);
 
       // Se entra directo a la URL: no hay nada debajo para volver.
-      await goTo(
-        tester,
-        container,
-        '/medico/pacientes/101/historia?paciente=Ana%20P%C3%A9rez',
-      );
+      container
+          .read(goRouterProvider)
+          .go('/medico/pacientes/101/historia', extra: 'Ana Pérez');
+      await tester.pumpAndSettle();
       expect(find.byType(DoctorPatientHistoryScreen), findsOneWidget);
       expect(container.read(goRouterProvider).canPop(), isFalse);
 
@@ -728,7 +729,7 @@ void main() {
       unawaited(
         container
             .read(goRouterProvider)
-            .push(doctorPatientHistoryLocation(101, patientName: 'Ana Pérez')),
+            .push(doctorPatientHistoryLocation(101), extra: 'Ana Pérez'),
       );
       await tester.pumpAndSettle();
       expect(find.byType(DoctorPatientHistoryScreen), findsOneWidget);
@@ -754,7 +755,7 @@ void main() {
       unawaited(
         container
             .read(goRouterProvider)
-            .push(doctorPatientHistoryLocation(101, patientName: 'Ana Pérez')),
+            .push(doctorPatientHistoryLocation(101), extra: 'Ana Pérez'),
       );
       await tester.pumpAndSettle();
       expect(find.byType(DoctorPatientHistoryScreen), findsOneWidget);

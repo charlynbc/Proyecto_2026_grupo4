@@ -222,7 +222,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => BottomSystemInset(
           child: DoctorAppointmentResultScreen(
             appointmentId: _appointmentId(state)!,
-            patientName: state.uri.queryParameters['paciente'],
+            patientName: _patientName(state),
           ),
         ),
       ),
@@ -233,7 +233,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => BottomSystemInset(
           child: DoctorPatientHistoryScreen(
             socioId: _socioId(state)!,
-            patientName: state.uri.queryParameters['paciente'],
+            patientName: _patientName(state),
           ),
         ),
       ),
@@ -540,6 +540,13 @@ int? _appointmentId(GoRouterState state) {
   final text = state.pathParameters['id'] ?? '';
   final id = RegExp(r'^\d+$').hasMatch(text) ? int.tryParse(text) : null;
   return id != null && id > 0 ? id : null;
+}
+
+/// El nombre del paciente que mandó quien abrió la pantalla en `extra`, o
+/// `null` si se llegó por la dirección (F5, enlace pegado) y no hay nombre.
+String? _patientName(GoRouterState state) {
+  final extra = state.extra;
+  return extra is String && extra.isNotEmpty ? extra : null;
 }
 
 int? _socioId(GoRouterState state) {
