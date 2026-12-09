@@ -77,7 +77,7 @@ public class ApiExceptionHandler {
                                 + error.getDefaultMessage()
                         )
                         .orElse(
-                                "Solicitud invalida"
+                                "Solicitud inválida"
                         );
 
         return ResponseEntity

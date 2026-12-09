@@ -95,7 +95,7 @@ public class InactivacionEmpleadoService {
             throw new ApiException(
                     HttpStatus.CONFLICT,
                     "AUTO_INACTIVACION_NO_PERMITIDA",
-                    "No puede reactivar su propia cuenta"
+                    "No podés reactivar tu propia cuenta"
             );
         }
 
@@ -114,7 +114,7 @@ public class InactivacionEmpleadoService {
             throw new ApiException(
                     HttpStatus.CONFLICT,
                     "EMPLEADO_DUPLICADO",
-                    "La CI ya tiene otra cuenta de empleado habilitada o"
+                    "La cédula ya tiene otra cuenta de empleado habilitada o"
                             + " pendiente de primer ingreso"
             );
         }
@@ -132,7 +132,7 @@ public class InactivacionEmpleadoService {
             throw new ApiException(
                     HttpStatus.CONFLICT,
                     "EMPLEADO_DUPLICADO",
-                    "La CI ya tiene otra cuenta de empleado habilitada o"
+                    "La cédula ya tiene otra cuenta de empleado habilitada o"
                             + " pendiente de primer ingreso"
             );
         }
@@ -167,7 +167,7 @@ public class InactivacionEmpleadoService {
             case CUENTA_PROPIA -> new ApiException(
                     HttpStatus.CONFLICT,
                     "AUTO_INACTIVACION_NO_PERMITIDA",
-                    "No puede inactivar su propia cuenta"
+                    "No podés inactivar tu propia cuenta"
             );
             case NO_ES_EMPLEADO -> new ApiException(
                     HttpStatus.BAD_REQUEST,
@@ -183,14 +183,14 @@ public class InactivacionEmpleadoService {
                     HttpStatus.CONFLICT,
                     "MEDICO_CON_TURNOS_ACTIVOS",
                     "El médico tiene fechas de turnos activas cuyo día"
-                            + " todavía no terminó. Primero suspendalas"
+                            + " todavía no terminó. Primero suspendelas"
                             + " desde la gestión de turnos."
             );
             case MEDICO_CON_CONSULTAS_AGENDADAS -> new ApiException(
                     HttpStatus.CONFLICT,
                     "MEDICO_CON_CONSULTAS_AGENDADAS",
                     "El médico tiene consultas agendadas cuyo día todavía"
-                            + " no terminó. Primero suspenda las fechas de"
+                            + " no terminó. Primero suspendé las fechas de"
                             + " sus turnos para cancelarlas."
             );
         };
