@@ -23,7 +23,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -145,6 +147,66 @@ class AnunciosIT extends BaseIntegracionIT {
         assertEquals(200, detalle.estado(), detalle.cuerpo());
         assertTrue(detalle.json().path("imagenes").get(0).has("urlMiniatura"));
         assertTrue(detalle.json().path("imagenes").get(0).path("urlMiniatura").isNull());
+    }
+
+    @Test
+    void listaDeGestionTraeLaPortadaConSuMiniaturaFirmadaYSinFirmarElOriginal() throws Exception {
+        desplazarIdsDeAnuncios();
+        String admin = tokenEmpleado(ciAdmin);
+        long conImagenes = publicar(admin, DATOS_TEXTO, PNG, PNG).json().path("id").asLong();
+        long sinImagenes = publicar(admin, DATOS_TEXTO).json().path("id").asLong();
+        var referencias = jdbc.queryForList(
+                "SELECT referencia_archivo FROM imagen_anuncio WHERE id_anuncio = ? ORDER BY orden", String.class,
+                conImagenes);
+        clearInvocations(almacen);
+
+        Respuesta lista = get("/api/admin/anuncios", admin);
+
+        assertEquals(200, lista.estado(), lista.cuerpo());
+        assertEquals(2, lista.json().size());
+        var primera = lista.json().get(1);
+        var segunda = lista.json().get(0);
+        assertEquals(sinImagenes, segunda.path("id").asLong());
+        assertTrue(segunda.has("imagenPortada"));
+        assertTrue(segunda.path("imagenPortada").isNull());
+        assertEquals(conImagenes, primera.path("id").asLong());
+        assertEquals(701, primera.path("imagenPortada").path("id").asLong());
+        assertEquals("https://imagenes.test/" + miniatura(referencias.get(0)),
+                primera.path("imagenPortada").path("urlMiniatura").asString());
+        assertEquals(2, primera.path("imagenPortada").size());
+        verify(almacen).enlaceTemporal(miniatura(referencias.get(0)));
+        verifyNoMoreInteractions(almacen);
+    }
+
+    @Test
+    void listaDeGestionConMiniaturaSinFirmarTraeIdYUrlNula() throws Exception {
+        desplazarIdsDeAnuncios();
+        String admin = tokenEmpleado(ciAdmin);
+        publicar(admin, DATOS_TEXTO, PNG);
+        when(almacen.enlaceTemporal(startsWith("mini/"))).thenThrow(new ApiException(
+                HttpStatus.SERVICE_UNAVAILABLE, "ALMACENAMIENTO_NO_DISPONIBLE", "No se pudo acceder a las imágenes"));
+
+        Respuesta lista = get("/api/admin/anuncios", admin);
+
+        assertEquals(200, lista.estado(), lista.cuerpo());
+        var portada = lista.json().get(0).path("imagenPortada");
+        assertEquals(701, portada.path("id").asLong());
+        assertTrue(portada.has("urlMiniatura"));
+        assertTrue(portada.path("urlMiniatura").isNull());
+    }
+
+    @Test
+    void elDetalleDeGestionNoCambiaSuRespuesta() throws Exception {
+        String admin = tokenEmpleado(ciAdmin);
+        long id = publicar(admin, DATOS_TEXTO, PNG).json().path("id").asLong();
+
+        Respuesta detalle = get("/api/admin/anuncios/" + id, admin);
+
+        assertEquals(200, detalle.estado(), detalle.cuerpo());
+        assertEquals(id, detalle.json().path("id").asLong());
+        assertEquals("VIGENTE", detalle.json().path("estado").asString());
+        assertEquals(1, detalle.json().path("imagenes").size());
+        assertTrue(detalle.json().path("imagenPortada").isMissingNode());
     }
 
     private static String miniatura(String referenciaOriginal) {

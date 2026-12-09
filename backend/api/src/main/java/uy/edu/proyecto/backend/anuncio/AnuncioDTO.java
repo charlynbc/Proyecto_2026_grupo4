@@ -28,8 +28,20 @@ public final class AnuncioDTO {
         public Edicion(String titulo, String resumen, String texto) { this(titulo, resumen, texto, null); }
     }
     public record Vigencia(OffsetDateTime vigenteDesde, OffsetDateTime vigenteHasta) { }
+    /**
+     * La portada de una fila de la lista de gestion: el id de la primera imagen y su miniatura firmada, que es null
+     * (siempre presente en el JSON) si no existe o no se pudo firmar. No lleva el original.
+     */
+    public record PortadaAdministracion(long id, String urlMiniatura) { }
+    /** Una fila de la lista de gestion; {@code imagenPortada} es null si la novedad no tiene imagenes. */
     public record Administracion(long id, String titulo, OffsetDateTime publicadoEn, OffsetDateTime vigenteDesde,
-                                  OffsetDateTime vigenteHasta, String estado, Integer posicion) { }
+                                  OffsetDateTime vigenteHasta, String estado, Integer posicion,
+                                  PortadaAdministracion imagenPortada) {
+        public Administracion(long id, String titulo, OffsetDateTime publicadoEn, OffsetDateTime vigenteDesde,
+                              OffsetDateTime vigenteHasta, String estado, Integer posicion) {
+            this(id, titulo, publicadoEn, vigenteDesde, vigenteHasta, estado, posicion, null);
+        }
+    }
     public record DetalleAdministracion(long id, String titulo, String resumen, String texto,
                                         OffsetDateTime publicadoEn, OffsetDateTime vigenteDesde,
                                         OffsetDateTime vigenteHasta, String estado, Integer posicion,

@@ -24,22 +24,32 @@ public class CarteleraRepository {
     private static final String ADMINISTRACION = """
             SELECT a.id_anuncio,a.titulo,a.publicado_en,a.vigente_desde,a.vigente_hasta,a.posicion_carrusel,
               CASE WHEN a.vigente_desde > CURRENT_TIMESTAMP THEN 'PROGRAMADO'
-                   WHEN a.vigente_hasta <= CURRENT_TIMESTAMP THEN 'VENCIDO' ELSE 'VIGENTE' END estado
+                   WHEN a.vigente_hasta <= CURRENT_TIMESTAMP THEN 'VENCIDO' ELSE 'VIGENTE' END estado,
+              p.id_imagen portada_id,p.referencia_archivo portada_referencia
             FROM public.anuncio a
+            LEFT JOIN LATERAL (
+              SELECT i.id_imagen,i.referencia_archivo FROM public.imagen_anuncio i
+              WHERE i.id_anuncio=a.id_anuncio ORDER BY i.orden,i.id_imagen LIMIT 1) p ON true
             """;
-    private static AnuncioDTO.Administracion administracion(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
-        return new AnuncioDTO.Administracion(rs.getLong(1),rs.getString(2),
+    /** La primera imagen de una novedad (la portada), con su referencia de archivo sin firmar. */
+    record Portada(long id, String referencia) { }
+    /** Una fila de la lista de gestion y la referencia de su portada, o null si no tiene imagenes. */
+    record Fila(AnuncioDTO.Administracion fila, Portada portada) { }
+    private static Fila fila(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        var administracion = new AnuncioDTO.Administracion(rs.getLong(1),rs.getString(2),
                 rs.getObject(3,OffsetDateTime.class),rs.getObject(4,OffsetDateTime.class),
                 rs.getObject(5,OffsetDateTime.class),rs.getString("estado"),rs.getObject(6, Integer.class));
+        var portadaId = rs.getObject("portada_id", Long.class);
+        return new Fila(administracion, portadaId == null ? null
+                : new Portada(portadaId, rs.getString("portada_referencia")));
     }
-    List<AnuncioDTO.Administracion> listar() {
-        return jdbc.query(ADMINISTRACION + "ORDER BY a.publicado_en DESC,a.id_anuncio DESC",
-                CarteleraRepository::administracion);
+    List<Fila> listar() {
+        return jdbc.query(ADMINISTRACION + "ORDER BY a.publicado_en DESC,a.id_anuncio DESC", CarteleraRepository::fila);
     }
-    /** Una fila de administracion (con estado y posicion), o null si no existe. */
+    /** Una fila de administracion (con estado y posicion, sin portada), o null si no existe. */
     AnuncioDTO.Administracion administracion(long id) {
-        return jdbc.query(ADMINISTRACION + "WHERE a.id_anuncio=?", CarteleraRepository::administracion, id)
-                .stream().findFirst().orElse(null);
+        return jdbc.query(ADMINISTRACION + "WHERE a.id_anuncio=?", CarteleraRepository::fila, id)
+                .stream().findFirst().map(Fila::fila).orElse(null);
     }
     void actualizarTexto(long id, String titulo, String resumen, String texto) {
         jdbc.update("UPDATE public.anuncio SET titulo=?, resumen=?, texto=? WHERE id_anuncio=?",titulo,resumen,texto,id);
