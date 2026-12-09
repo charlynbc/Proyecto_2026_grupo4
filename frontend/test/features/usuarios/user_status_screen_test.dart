@@ -834,7 +834,9 @@ void main() {
         expect(_onPressed(tester, _confirm), isNull);
         expect(_onPressed(tester, _cancel), isNotNull);
         expect(
-          find.text('Ya hay otra cuenta de empleado habilitada con esa cédula.'),
+          find.text(
+            'Ya hay otra cuenta de empleado habilitada con esa cédula.',
+          ),
           findsOneWidget,
         );
         expect(_help, findsNothing);
