@@ -1,3 +1,5 @@
+import 'announcement_detail.dart' show readThumbnailUrl;
+
 /// El estado de una novedad según su vigencia, como lo calcula el servidor.
 enum AnnouncementStatus {
   scheduled('PROGRAMADO', 'Programado'),
@@ -31,6 +33,8 @@ class AdminAnnouncement {
     this.visibleFrom,
     this.visibleUntil,
     this.position,
+    this.coverImageId,
+    this.coverThumbnailUrl,
   });
 
   factory AdminAnnouncement.fromJson(Map<String, dynamic> json) {
@@ -40,6 +44,8 @@ class AdminAnnouncement {
     if (position != null && (position < 1 || position > maxCarouselSlots)) {
       throw const FormatException('Posición inválida');
     }
+    // La portada es opcional: ausente o null es una novedad sin imágenes.
+    final cover = json['imagenPortada'] as Map<String, dynamic>?;
     DateTime? parseOptional(Object? value) =>
         value == null ? null : DateTime.parse(value as String);
     return AdminAnnouncement(
@@ -50,6 +56,8 @@ class AdminAnnouncement {
       visibleUntil: parseOptional(json['vigenteHasta']),
       status: AnnouncementStatus.fromApi(json['estado']),
       position: position,
+      coverImageId: cover?['id'] as int?,
+      coverThumbnailUrl: readThumbnailUrl(cover?['urlMiniatura']),
     );
   }
 
@@ -65,6 +73,14 @@ class AdminAnnouncement {
 
   /// De 1 a 5 si está en el carrusel; `null` si no.
   final int? position;
+
+  /// El id de la primera imagen (`imagenPortada.id`), o `null` sin imágenes.
+  final int? coverImageId;
+
+  /// La miniatura de la portada (`imagenPortada.urlMiniatura`), o `null` si la
+  /// novedad no tiene imágenes, la imagen no tiene miniatura o no se pudo
+  /// firmar. La lista de gestión nunca recibe el original.
+  final String? coverThumbnailUrl;
 
   String get displayTitle => title == null || title!.trim().isEmpty
       ? 'Novedad de la mutualista'

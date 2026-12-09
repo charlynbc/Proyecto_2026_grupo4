@@ -9,6 +9,7 @@ Map<String, Object?> _json({
   Object? desde,
   Object? hasta = '2026-12-01T00:00:00-03:00',
   Object? posicion,
+  Object? imagenPortada,
 }) => {
   'id': id,
   'titulo': titulo,
@@ -17,6 +18,7 @@ Map<String, Object?> _json({
   'vigenteHasta': hasta,
   'estado': estado,
   'posicion': posicion,
+  'imagenPortada': imagenPortada,
 };
 
 void main() {
@@ -41,6 +43,52 @@ void main() {
       expect(item.visibleFrom, isNull);
       expect(item.visibleUntil, isNull);
       expect(item.position, isNull);
+    });
+
+    test('lee el id y la miniatura de imagenPortada', () {
+      final item = AdminAnnouncement.fromJson(
+        _json(
+          imagenPortada: {
+            'id': 701,
+            'urlMiniatura': 'https://example.invalid/mini-701.jpg',
+          },
+        ),
+      );
+
+      expect(item.coverImageId, 701);
+      expect(item.coverThumbnailUrl, 'https://example.invalid/mini-701.jpg');
+    });
+
+    test('imagenPortada en null no tiene portada', () {
+      final item = AdminAnnouncement.fromJson(_json(imagenPortada: null));
+
+      expect(item.coverImageId, isNull);
+      expect(item.coverThumbnailUrl, isNull);
+    });
+
+    test('sin la clave imagenPortada tampoco tiene portada', () {
+      final item = AdminAnnouncement.fromJson(_json()..remove('imagenPortada'));
+
+      expect(item.coverImageId, isNull);
+      expect(item.coverThumbnailUrl, isNull);
+    });
+
+    test('imagenPortada con urlMiniatura nula conserva solo el id', () {
+      final item = AdminAnnouncement.fromJson(
+        _json(imagenPortada: {'id': 702, 'urlMiniatura': null}),
+      );
+
+      expect(item.coverImageId, 702);
+      expect(item.coverThumbnailUrl, isNull);
+    });
+
+    test('una urlMiniatura vacía se toma como sin miniatura', () {
+      final item = AdminAnnouncement.fromJson(
+        _json(imagenPortada: {'id': 703, 'urlMiniatura': '   '}),
+      );
+
+      expect(item.coverImageId, 703);
+      expect(item.coverThumbnailUrl, isNull);
     });
 
     test('un título nulo usa el título genérico', () {

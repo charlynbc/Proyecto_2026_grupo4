@@ -382,6 +382,15 @@ class FakeAnnouncementsRepository implements AnnouncementsRepository {
     );
   }
 
+  /// La portada de una entrada: su imagen de menor orden, o `null`.
+  static AnnouncementImage? _cover(FakeAnnouncementEntry entry) {
+    AnnouncementImage? cover;
+    for (final image in entry.detail.images) {
+      if (cover == null || image.order < cover.order) cover = image;
+    }
+    return cover;
+  }
+
   @override
   Future<List<AdminAnnouncement>> adminList() async {
     final now = _now();
@@ -400,6 +409,8 @@ class FakeAnnouncementsRepository implements AnnouncementsRepository {
           visibleUntil: entry.visibleUntil,
           status: entry.statusAt(now),
           position: entry.position,
+          coverImageId: _cover(entry)?.id,
+          coverThumbnailUrl: _cover(entry)?.thumbnailUrl,
         ),
     ];
   }
