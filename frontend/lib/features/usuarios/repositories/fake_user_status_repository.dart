@@ -91,7 +91,7 @@ class FakeUserStatusRepository implements UserStatusRepository {
     if (duplicated) {
       throw const UserStatusException(
         UserStatusFailure.duplicateStaff,
-        'Ya hay otra cuenta de empleado habilitada con esa CI.',
+        'Ya hay otra cuenta de empleado habilitada con esa cédula.',
       );
     }
     final audit = (_audit[id] ?? const _Audit()).reactivatedNow(
