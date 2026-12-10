@@ -27,7 +27,7 @@ abstract class WeeklyShiftClinicRepository {
 
 /// Textos propios del cambio de consultorio. El servidor manda mensajes con
 /// fechas aaaa-mm-dd, listas entre corchetes y nombres de campos; el usuario
-/// ve estos (RNF-16 y RNF-23).
+/// ve estos (RNF-20 y RNF-22).
 const String kClinicChangeOverlapMessage =
     'Alguna de las fechas elegidas se superpone con otro turno del consultorio '
     'nuevo. Revisá la vista previa y desmarcá esas fechas.';

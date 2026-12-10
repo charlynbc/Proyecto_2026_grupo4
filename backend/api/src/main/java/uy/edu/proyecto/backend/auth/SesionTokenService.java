@@ -37,8 +37,9 @@ public class SesionTokenService {
     @Transactional
     public Emitido emitir(Long idCuenta) {
         String token = generarToken();
-        repository.crear(idCuenta, hash(token), nuevaExpiracion());
-        return new Emitido(token, expirationSeconds);
+        long idSesion =
+                repository.crear(idCuenta, hash(token), nuevaExpiracion());
+        return new Emitido(token, expirationSeconds, idSesion);
     }
 
     @Transactional
@@ -48,14 +49,14 @@ public class SesionTokenService {
         }
 
         String tokenNuevo = generarToken();
-        Long idCuenta = repository.rotar(
+        SesionRepository.SesionRotada sesion = repository.rotar(
                         hash(tokenAnterior),
                         hash(tokenNuevo),
                         nuevaExpiracion()
                 )
                 .orElseThrow(this::sesionInvalida);
 
-        return new Rotado(idCuenta, tokenNuevo);
+        return new Rotado(sesion.idCuenta(), sesion.idSesion(), tokenNuevo);
     }
 
     @Transactional
@@ -63,6 +64,12 @@ public class SesionTokenService {
         if (token != null && token.startsWith(PREFIJO)) {
             repository.revocar(hash(token));
         }
+    }
+
+    /** Revoca la sesion por id, solo si pertenece a la cuenta. */
+    @Transactional
+    public void revocarSesion(long idSesion, long idCuenta) {
+        repository.revocarPorId(idSesion, idCuenta);
     }
 
     private String generarToken() {
@@ -90,9 +97,9 @@ public class SesionTokenService {
         );
     }
 
-    public record Emitido(String token, long expiresIn) {
+    public record Emitido(String token, long expiresIn, long idSesion) {
     }
 
-    public record Rotado(Long idCuenta, String token) {
+    public record Rotado(Long idCuenta, long idSesion, String token) {
     }
 }

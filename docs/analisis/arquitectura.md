@@ -16,7 +16,7 @@
 
 [3. Objetivos y restricciones 5](#objetivos-y-restricciones)
 
-[4. Atributos de calidad: trazabilidad de los 29 RNF 6](#atributos-de-calidad-trazabilidad-de-los-29-rnf)
+[4. Atributos de calidad: trazabilidad de los 28 RNF 6](#atributos-de-calidad-trazabilidad-de-los-28-rnf)
 
 [5. Vista de casos de uso 8](#vista-de-casos-de-uso)
 
@@ -98,7 +98,7 @@ Establecer la estructura del sistema, sus capas y módulos, los contratos entre 
 
 El sistema cubre la gestión de personas y cuentas; turnos semanales, fechas y números; agendas y cancelaciones; avisos de llegada; registro de atenciones, historia clínica y pases; catálogos, cartelera, notificaciones y estadísticas. Cuenta con cuatro roles: Socio, Funcionario, Médico y Administrador.
 
-La arquitectura se apoya en 45 RF, de los cuales 22 son críticos, y 29 RNF. RF-10, RF-19 y RF-27 conservan su clasificación no crítica y se priorizan en el diseño por su relación con la agenda, la devolución de pases y las notificaciones.
+La arquitectura se apoya en 45 RF, de los cuales 22 son críticos, y 28 RNF. RF-10, RF-19 y RF-27 conservan su clasificación no crítica y se priorizan en el diseño por su relación con la agenda, la devolución de pases y las notificaciones.
 
 # 2. Representación y estilo arquitectónico
 
@@ -131,7 +131,7 @@ Figura A1. Organización lógica en capas.
 
 - Tiempo de proyecto: arquitectura simple de operar, con SQL explícito y despliegue monolítico.
 
-# 4. Atributos de calidad: trazabilidad de los 29 RNF
+# 4. Atributos de calidad: trazabilidad de los 28 RNF
 
 | **RNF** | **Asunto**            | **Táctica de arquitectura**                                                                                                                    |
 |---------|-----------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -148,22 +148,21 @@ Figura A1. Organización lógica en capas.
 | RNF-11  | Datos de salud        | Autorización de historia clínica únicamente desde servicio de atención, sin datos clínicos en estadísticas.                                    |
 | RNF-12  | Registros técnicos    | No registrar secretos, tokens en claro ni contenidos clínicos; usar identificador de correlación.                                              |
 | RNF-13  | Número único          | Índice único parcial de Consulta.id_numero para todos los estados no cancelados.                                                               |
-| RNF-14  | Historial             | Consultas y atenciones conservadas; transición de estado sin borrado.                                                                          |
-| RNF-15  | Auditoría             | Responsable y momento en llegada, resultado NO_SE_PRESENTO, suspensiones, rehabilitaciones, cancelaciones e inactivaciones/reactivaciones.     |
-| RNF-16  | Zona horaria          | America/Montevideo; Clock inyectable, date/time local y timestamptz para instantes.                                                            |
-| RNF-17  | Rendimiento           | Índices, SQL filtrado, paginación y pool; verificar \<3 s en consultas y agenda.                                                               |
-| RNF-18  | Disponibilidad        | Activación y prueba antes de demostraciones; sin promesa de continuidad.                                                                       |
-| RNF-19  | Respaldo              | pg_dump periódico y restauración ensayada.                                                                                                     |
-| RNF-20  | Reconstrucción        | Bases de pruebas y producción en Supabase; los cambios se verifican en pruebas antes de aplicarse en producción; respaldos según RNF-19.       |
-| RNF-21  | Idioma                | API usa ISO 8601 y mensajes en español; cliente formatea.                                                                                      |
-| RNF-22  | Adaptabilidad         | Responsabilidad de Flutter; API desacoplada de presentación.                                                                                   |
-| RNF-23  | Mensajes              | Errores estándar: code, message; códigos 400/401/403/404/409/500.                                                                              |
-| RNF-24  | Canales               | Notificación interna persistida, SMTP y push FCM cuando aplica.                                                                                |
-| RNF-25  | Fallas de envío       | Registrar pendientes en transacción; entregar después del commit; no revertir por fallas SMTP/FCM.                                             |
-| RNF-26  | Recordatorio          | Programar con antelación configurable de 24 h; excluir agendas realizadas con menor anticipación; unicidad por consulta.                       |
-| RNF-27  | Parámetros            | Configuración externa mediante variables de entorno; cambios sin modificar código ni reconstruir el artefacto, sin pantalla de administración. |
-| RNF-28  | Entornos              | Mismo artefacto con configuración distinta por entorno.                                                                                        |
-| RNF-29  | Java                  | Servidor implementado en Java 25 + Spring Boot 4.1.                                                                                            |
+| RNF-14  | Historial y auditoría | Consultas y atenciones conservadas; transición de estado sin borrado; responsable y momento en llegada, resultado NO_SE_PRESENTO, suspensiones, rehabilitaciones, cancelaciones e inactivaciones y reactivaciones, según los RF y el Modelo de Datos. |
+| RNF-15  | Zona horaria          | America/Montevideo; Clock inyectable, date/time local y timestamptz para instantes.                                                            |
+| RNF-16  | Rendimiento           | Índices, SQL filtrado, paginación y pool; verificar \<3 s en consultas y agenda.                                                               |
+| RNF-17  | Disponibilidad        | Activación y prueba antes de demostraciones; sin promesa de continuidad.                                                                       |
+| RNF-18  | Respaldo              | pg_dump periódico y restauración ensayada.                                                                                                     |
+| RNF-19  | Reconstrucción        | Esquema completo versionado en database/schema.sql y un script numerado en database/cambios/ por cada cambio; el workflow "Esquema de la base" recrea la base desde cero y corre database/pruebas/verificar_esquema.sql. |
+| RNF-20  | Idioma                | API usa ISO 8601 y mensajes en español; cliente formatea.                                                                                      |
+| RNF-21  | Adaptabilidad         | Responsabilidad de Flutter; API desacoplada de presentación.                                                                                   |
+| RNF-22  | Mensajes              | Errores estándar: code, message; códigos 400/401/403/404/409/500.                                                                              |
+| RNF-23  | Canales               | Notificación interna persistida, SMTP y push FCM cuando aplica.                                                                                |
+| RNF-24  | Fallas de envío       | Registrar pendientes en transacción; entregar después del commit; no revertir por fallas SMTP/FCM.                                             |
+| RNF-25  | Recordatorio          | Programar con antelación configurable de 24 h; excluir agendas realizadas con menor anticipación; unicidad por consulta.                       |
+| RNF-26  | Parámetros            | Configuración externa mediante variables de entorno; cambios sin modificar código ni reconstruir el artefacto, sin pantalla de administración. |
+| RNF-27  | Entornos              | Mismo artefacto con configuración distinta por entorno.                                                                                        |
+| RNF-28  | Java                  | Servidor implementado en Java 25 + Spring Boot 4.1.                                                                                            |
 
 # 5. Vista de casos de uso
 
@@ -354,7 +353,7 @@ Se utiliza JWT de corta duración (15 minutos) y refresh rotativo (7 días), usa
 
 El access token se mantiene en memoria y se envía en el encabezado Authorization como Bearer. En web, el refresh token se transporta en una cookie HttpOnly, Secure y SameSite=Lax del mismo origen. Las operaciones autenticadas mediante esa cookie, incluida la renovación y el cierre de sesión, aplican protección CSRF. En Android, el cliente HTTP gestiona la cookie de renovación y cualquier persistencia de esa credencial utiliza el almacenamiento seguro de la plataforma; las credenciales no se guardan como preferencias en texto plano.
 
-Inactivar empleados o cerrar sesión revoca sus sesiones; los tokens emitidos no permiten seguir operando. El cliente descarta sus credenciales al cerrar sesión o cuando la renovación es rechazada. La consulta de Sesion y Cuenta agrega acceso a base por solicitud y se incluye en la verificación de rendimiento de RNF-17.
+Inactivar empleados o cerrar sesión revoca sus sesiones; los tokens emitidos no permiten seguir operando. El cliente descarta sus credenciales al cerrar sesión o cuando la renovación es rechazada. La consulta de Sesion y Cuenta agrega acceso a base por solicitud y se incluye en la verificación de rendimiento de RNF-16.
 
 ## 8.4. Recordatorios y estados derivados
 
@@ -390,7 +389,7 @@ El equipo utiliza dos bases PostgreSQL 17 alojadas en Supabase: una de pruebas y
 
 Configuración mediante variables DB_URL, DB_USER, DB_PASSWORD, JWT_SECRET_BASE64, COOKIE_SECURE, COOKIE_SAME_SITE, CORS_ALLOWED_ORIGIN, MAIL_HOST/PORT/USERNAME/PASSWORD/FROM, EMAIL_VERIFICATION_URL, APP_FIREBASE_ENABLED, FIREBASE_SERVICE_ACCOUNT_JSON (clave de la cuenta de servicio de Firebase como JSON o base64, pensada para plataformas sin archivos montados) y, como alternativa, GOOGLE_APPLICATION_CREDENTIALS. Los secretos no se colocan en documentos, repositorios o capturas; cualquier credencial expuesta se rota. El correo se integra mediante SMTP y el proveedor se selecciona por configuración, sin dependencia del código de negocio.
 
-Los parámetros de la sección 3.1.3 de Requerimientos se suministran como variables de entorno y ParametroService es el único punto de lectura: ningún otro componente lee esas variables ni guarda copias de sus valores. Las variables definitivas, cada una con el valor inicial definido en Requerimientos, son PARAM_AGENDAR_ANTICIPACION_MAXIMA_DIAS (30), PARAM_AGENDAR_ANTICIPACION_MINIMA_HORAS (2), PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS (2), PARAM_CONSULTAS_ACTIVAS_POR_ESPECIALIDAD (1), PARAM_CONSULTAS_ACTIVAS_TOTAL (3), PARAM_NUMERO_DURACION_MINIMA_MINUTOS (10), PARAM_NUMERO_DURACION_MAXIMA_MINUTOS (60), PARAM_NUMERO_DURACION_PASO_MINUTOS (5), PARAM_PASE_VIGENCIA_INICIAL_DIAS (90), PARAM_PASE_VIGENCIA_MINIMA_DIAS (1), PARAM_PASE_VIGENCIA_MAXIMA_DIAS (365) y PARAM_RECORDATORIO_ANTELACION_HORAS (24), más las variables previas PASSWORD_MIN_LENGTH (8), FIRST_LOGIN_TOKEN_VALIDITY_HOURS, RECOVERY_TOKEN_VALIDITY_HOURS y EMAIL_CHANGE_TOKEN_VALIDITY_HOURS (24 cada una), que conservan su nombre. Al arrancar, ParametroService valida los valores (enteros mayores que cero, mínimos no superiores a sus máximos, paso que divide el rango de duración, vigencia inicial de pase dentro de su rango) y, si alguno es inválido, el servicio no inicia y el mensaje nombra la variable. La antelación del recordatorio se lee y valida, pero ningún envío la usa todavía. Una modificación de configuración requiere reiniciar el servicio, pero no cambiar el código ni reconstruir el artefacto. No se incorpora una pantalla de administración ni una tabla de parámetros al modelo de negocio. El frontend conserva sus propias copias de estos valores, con las que valida y arma sus mensajes, hasta que exista un endpoint de lectura de parámetros; ese endpoint implica un cambio de contrato y queda para una tarjeta futura. La regla definitiva es siempre la del servidor.
+Los parámetros de la sección 3.1.3 de Requerimientos se suministran como variables de entorno y ParametroService es el único punto de lectura: ningún otro componente lee esas variables ni guarda copias de sus valores. Las variables definitivas, cada una con el valor inicial definido en Requerimientos, son PARAM_AGENDAR_ANTICIPACION_MAXIMA_DIAS (30), PARAM_AGENDAR_ANTICIPACION_MINIMA_HORAS (2), PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS (2), PARAM_CONSULTAS_ACTIVAS_POR_ESPECIALIDAD (1), PARAM_CONSULTAS_ACTIVAS_TOTAL (3), PARAM_NUMERO_DURACION_MINIMA_MINUTOS (10), PARAM_NUMERO_DURACION_MAXIMA_MINUTOS (60), PARAM_NUMERO_DURACION_PASO_MINUTOS (5), PARAM_PASE_VIGENCIA_INICIAL_DIAS (90), PARAM_PASE_VIGENCIA_MINIMA_DIAS (1), PARAM_PASE_VIGENCIA_MAXIMA_DIAS (365) y PARAM_RECORDATORIO_ANTELACION_HORAS (24), más las variables previas PASSWORD_MIN_LENGTH (8), FIRST_LOGIN_TOKEN_VALIDITY_HOURS, RECOVERY_TOKEN_VALIDITY_HOURS y EMAIL_CHANGE_TOKEN_VALIDITY_HOURS (24 cada una), que conservan su nombre. Al arrancar, ParametroService valida los valores (enteros mayores que cero, mínimos no superiores a sus máximos, paso que divide el rango de duración, vigencia inicial de pase dentro de su rango) y, si alguno es inválido, el servicio no inicia y el mensaje nombra la variable. El recordatorio de una consulta se programa con la antelación configurada; si la consulta se agenda con menos anticipación, no se genera. Una modificación de configuración requiere reiniciar el servicio, pero no cambiar el código ni reconstruir el artefacto. No se incorpora una pantalla de administración ni una tabla de parámetros al modelo de negocio. El frontend conserva sus propias copias de estos valores, con las que valida y arma sus mensajes, hasta que exista un endpoint de lectura de parámetros; ese endpoint implica un cambio de contrato y queda para una tarjeta futura. La regla definitiva es siempre la del servidor.
 
 ## 9.4. Plataforma y control de cambios
 
@@ -426,7 +425,7 @@ El acceso al almacenamiento se encapsula mediante una interfaz del backend y su 
 
 | **Nivel** | **Riesgo/decisión**                                                            | **Tratamiento**                                                                                                           |
 |-----------|--------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
-| ALTO      | Pérdida de coherencia entre requerimientos, casos de uso y componentes.        | Trazabilidad con 45 RF, 22 críticos, 29 RNF y los códigos 3.x del Documento de Casos de Uso.                              |
+| ALTO      | Pérdida de coherencia entre requerimientos, casos de uso y componentes.        | Trazabilidad con 45 RF, 22 críticos, 28 RNF y los códigos 3.x del Documento de Casos de Uso.                              |
 | ALTO      | Agenda y suspensión concurrentes, o turnos que se solapan.                     | Bloqueos comunes sobre fecha, médico y consultorio y nueva validación dentro de la transacción (8.1).                     |
 | ALTO      | Reutilización de credenciales tras cierre de sesión o inactivación.            | Validación de Sesion y Cuenta en cada acceso, revocación y renovación rotativa (8.3).                                     |
 | MEDIO     | Configuración inválida o diferente entre entornos.                             | Validación de parámetros al iniciar y configuración externa con los valores definidos en Requerimientos.                  |
@@ -460,4 +459,4 @@ Reinicio y recordatorios: se recuperan los envíos elegibles sin duplicar sus re
 
 Respaldo y restauración: los respaldos conservan el esquema, sus restricciones e índices, además de consultas, atenciones y referencias a imágenes recuperables.
 
-Rendimiento: las consultas y la agenda cumplen el límite de RNF-17, incluyendo la comprobación de sesión; los listados visibles se actualizan con el intervalo definido en 8.5. Estos escenarios orientan las pruebas detalladas del Documento de Verificación.
+Rendimiento: las consultas y la agenda cumplen el límite de RNF-16, incluyendo la comprobación de sesión; los listados visibles se actualizan con el intervalo definido en 8.5. Estos escenarios orientan las pruebas detalladas del Documento de Verificación.

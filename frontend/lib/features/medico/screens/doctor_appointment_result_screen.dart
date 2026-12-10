@@ -10,7 +10,7 @@ import '../../especialidades/models/specialty.dart';
 import '../../especialidades/providers/specialties_provider.dart';
 import '../models/doctor_appointment_result.dart';
 import '../providers/doctor_result_controller.dart';
-import '../providers/referral_specialties_provider.dart';
+import '../models/referral_specialties.dart';
 
 /// Resultado de la consulta [appointmentId] (RF-23 y RF-24): si el paciente fue
 /// atendido o no se presentó y, si fue atendido, la afección, el tratamiento,
@@ -274,7 +274,9 @@ class _DoctorAppointmentResultScreenState
   List<Widget> _referralsSection(DoctorResultFormState form) {
     final textTheme = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
-    final specialties = ref.watch(referralSpecialtiesProvider);
+    // Se observa el catálogo y se filtra acá: un provider intermedio pediría
+    // dos veces al volver.
+    final specialties = ref.watch(specialtiesProvider);
     final referralError = _pickError ?? form.referralError;
     final names = {
       for (final specialty in specialties.value ?? const <Specialty>[])
@@ -315,6 +317,8 @@ class _DoctorAppointmentResultScreenState
           ),
         ),
       specialties.when(
+        skipLoadingOnReload: true,
+        skipError: true,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -329,7 +333,12 @@ class _DoctorAppointmentResultScreenState
             ),
           ],
         ),
-        data: (all) {
+        data: (items) {
+          final all = referralSpecialties(items);
+          // La elegida puede haber dejado de exigir pase en un refresco.
+          if (!all.any((s) => s.id == _selectedSpecialty)) {
+            _selectedSpecialty = null;
+          }
           final added = {for (final r in form.referrals) r.specialtyId};
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

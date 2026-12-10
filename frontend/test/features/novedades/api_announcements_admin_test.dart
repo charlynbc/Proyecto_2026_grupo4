@@ -48,7 +48,12 @@ class _Adapter implements HttpClientAdapter {
   return (ApiAnnouncementsRepository(dio), adapter);
 }
 
-Map<String, Object?> _row(int id, String estado, {Object? posicion}) => {
+Map<String, Object?> _row(
+  int id,
+  String estado, {
+  Object? posicion,
+  Object? imagenPortada,
+}) => {
   'id': id,
   'titulo': 'Novedad $id',
   'publicadoEn': '2026-11-03T12:00:00Z',
@@ -56,6 +61,7 @@ Map<String, Object?> _row(int id, String estado, {Object? posicion}) => {
   'vigenteHasta': '2026-12-01T00:00:00-03:00',
   'estado': estado,
   'posicion': posicion,
+  'imagenPortada': imagenPortada,
 };
 
 Matcher _failsWith(String message) =>
@@ -82,6 +88,30 @@ void main() {
       ]);
       expect(items[2].position, 2);
       expect(items[0].position, isNull);
+    });
+
+    test('lee la portada de cada fila y tolera filas sin ella', () async {
+      final (repo, _) = _api([
+        _row(
+          3,
+          'VIGENTE',
+          imagenPortada: {
+            'id': 301,
+            'urlMiniatura': 'https://example.invalid/mini-3.jpg',
+          },
+        ),
+        _row(2, 'VIGENTE', imagenPortada: {'id': 201, 'urlMiniatura': null}),
+        _row(1, 'VIGENTE'),
+      ]);
+
+      final items = await repo.adminList();
+
+      expect(items.map((i) => i.coverImageId), [301, 201, null]);
+      expect(items.map((i) => i.coverThumbnailUrl), [
+        'https://example.invalid/mini-3.jpg',
+        null,
+        null,
+      ]);
     });
 
     test('una lista vacía es válida', () async {

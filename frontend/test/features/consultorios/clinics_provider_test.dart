@@ -34,6 +34,9 @@ Future<List<String>> _names(List<Clinic> clinics) async {
 }
 
 void main() {
+  // El catálogo escucha el ciclo de vida de la app para refrescarse.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('12, 3 y 7 llegan asi y salen 3, 7, 12', () async {
     // Ubicaciones a propósito en otro orden: Ático, Piso 1, Zona sería 12, 7, 3.
     expect(

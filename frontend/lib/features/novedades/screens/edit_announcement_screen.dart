@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/forms/reveal_first_error.dart';
 import '../../../core/forms/trimmed_length_limiting_formatter.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/app_sections.dart';
@@ -73,7 +74,15 @@ class _EditAnnouncementScreenState
   bool _picking = false;
   bool _submitting = false;
   String? _imageError;
+
+  /// El error del servidor, o el de que no se pudo guardar por otro motivo.
   String? _saveError;
+
+  /// Lo que falta del contenido (texto o imágenes), calculado al tocar Guardar.
+  String? _contentError;
+
+  /// El mensaje de error de abajo, para llevarlo a la vista.
+  final _messageKey = GlobalKey();
 
   @override
   void dispose() {
@@ -109,13 +118,21 @@ class _EditAnnouncementScreenState
     }
   }
 
-  /// Los mensajes de error se limpian apenas la persona cambia algo del
-  /// formulario: es el único lugar donde se limpian (salvo al empezar a
-  /// guardar). Si al guardar de nuevo sigue habiendo un problema, vuelven.
+  /// El error del servidor se va con cualquier cambio. El de contenido se
+  /// vuelve a calcular y se va solo si ya no falta nada: escribir en el
+  /// título o el resumen no lo resuelve. El de la selección de imágenes lo
+  /// limpian las acciones sobre las imágenes, no el texto.
   void _clearErrors() {
     _saveError = null;
-    _imageError = null;
+    if (_contentError != null && _contentProblem() == null) {
+      _contentError = null;
+    }
   }
+
+  /// Lo que falta para que la novedad tenga contenido, o `null`.
+  String? _contentProblem() => _text.text.trim().isEmpty && _entries.isEmpty
+      ? 'Agregá texto o al menos una imagen.'
+      : null;
 
   /// Los controladores también avisan al mover el cursor o al enfocar: eso no
   /// es un cambio y no limpia el mensaje. Igual se redibuja, porque el botón
@@ -169,6 +186,7 @@ class _EditAnnouncementScreenState
       if (mounted) {
         setState(() {
           _entries.addAll(images.map(_ImageEntry.added));
+          _imageError = null;
           _clearErrors();
         });
       }
@@ -188,6 +206,7 @@ class _EditAnnouncementScreenState
   void _move(int from, int to) {
     setState(() {
       _entries.insert(to, _entries.removeAt(from));
+      _imageError = null;
       _clearErrors();
     });
   }
@@ -195,19 +214,31 @@ class _EditAnnouncementScreenState
   void _remove(int index) {
     setState(() {
       _entries.removeAt(index);
+      _imageError = null;
       _clearErrors();
     });
   }
 
   Future<void> _save() async {
     if (_submitting || _picking || !_dirty) return;
-    if (!_form.currentState!.validate()) return;
-    final text = _text.text.trim();
-    final summary = _summary.text.trim();
-    if (text.isEmpty && _entries.isEmpty) {
-      setState(() => _saveError = 'Agregá texto o al menos una imagen.');
+    // Una sola pasada: se muestran a la vez todos los problemas, sin cortar
+    // en el primero.
+    final formValid = _form.currentState!.validate();
+    final contentError = _contentProblem();
+    setState(() {
+      // Un error viejo del servidor ya no corresponde.
+      _saveError = null;
+      _contentError = contentError;
+    });
+    if (!formValid || contentError != null) {
+      revealFirstError(
+        _form,
+        messages: [if (contentError != null) _messageKey],
+      );
       return;
     }
+    final text = _text.text.trim();
+    final summary = _summary.text.trim();
     final edit = AnnouncementEdit(
       title: _title.text.trim(),
       summary: summary.isEmpty ? null : summary,
@@ -414,15 +445,18 @@ class _EditAnnouncementScreenState
             ),
           ],
           const SizedBox(height: 24),
-          if (_saveError != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  _saveError!,
-                  key: const Key('edit-error'),
-                  style: errorStyle,
+          if ((_contentError ?? _saveError) != null)
+            KeyedSubtree(
+              key: _messageKey,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    (_contentError ?? _saveError)!,
+                    key: const Key('edit-error'),
+                    style: errorStyle,
+                  ),
                 ),
               ),
             ),

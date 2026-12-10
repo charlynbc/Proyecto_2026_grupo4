@@ -106,6 +106,9 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
 
+            @AuthenticationPrincipal
+            Jwt jwt,
+
             @CookieValue(
                     name = "refresh_token",
                     required = false
@@ -114,7 +117,9 @@ public class AuthController {
     ) {
 
         authService.logout(
-                refreshToken
+                refreshToken,
+                idCuenta(jwt),
+                idSesion(jwt)
         );
 
         return ResponseEntity
@@ -158,8 +163,18 @@ public class AuthController {
 
 
     private static Long idCuenta(Jwt jwt) {
+        return numero(jwt.getSubject());
+    }
+
+
+    private static Long idSesion(Jwt jwt) {
+        return numero(jwt.getClaimAsString("sid"));
+    }
+
+
+    private static Long numero(String valor) {
         try {
-            return Long.parseLong(jwt.getSubject());
+            return Long.parseLong(valor);
         } catch (NumberFormatException exception) {
             throw new ApiException(
                     HttpStatus.UNAUTHORIZED,

@@ -1,7 +1,10 @@
 package uy.edu.proyecto.backend.notificacion;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -22,6 +25,8 @@ public class EnvioNotificacionDispatcher {
 
     private static final Logger log =
             LoggerFactory.getLogger(EnvioNotificacionDispatcher.class);
+
+    private static final ZoneId ZONA = ZoneId.of("America/Montevideo");
 
     private final TurnoFechasRepository repository;
     private final CorreoSender correoSender;
@@ -117,6 +122,14 @@ public class EnvioNotificacionDispatcher {
         );
     }
 
+    /** El inicio de la consulta: su fecha y hora, que son de Montevideo. */
+    private static Instant inicioDeLaConsulta(EnvioNotificacion envio) {
+        if (envio.fecha() == null || envio.horaInicio() == null) {
+            return null;
+        }
+        return ZonedDateTime.of(envio.fecha(), envio.horaInicio(), ZONA).toInstant();
+    }
+
     /** Un fallo al deshabilitar no impide dejar el envio como FALLIDO. */
     private void deshabilitarElToken(EnvioNotificacion envio) {
         try {
@@ -154,7 +167,8 @@ public class EnvioNotificacionDispatcher {
                 envio.token(),
                 NotificacionTextos.titulo(envio.tipo()),
                 envio.contenido(),
-                datos
+                datos,
+                PoliticaAndroidAviso.de(envio.tipo(), inicioDeLaConsulta(envio), clock)
         );
     }
 

@@ -53,10 +53,8 @@ class DoctorNumberActions extends ConsumerWidget {
             key: Key('patient-history-$appointmentId'),
             tooltip: 'Ver historia clínica',
             onPressed: () => context.push(
-              doctorPatientHistoryLocation(
-                patient!.id!,
-                patientName: patientName!,
-              ),
+              doctorPatientHistoryLocation(patient!.id!),
+              extra: patientName,
             ),
             icon: const Icon(Icons.medical_information_outlined),
           ),

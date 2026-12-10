@@ -8,8 +8,12 @@ import '../../../core/utils/ui_date_time.dart';
 import '../../auth/models/user_role.dart';
 import '../../auth/providers/session_provider.dart';
 import '../../auth/widgets/logout_button.dart';
+import '../announcement_cover_layers.dart';
+import '../announcement_image_provider.dart';
+import '../announcement_images.dart';
 import '../models/admin_announcement.dart';
 import '../providers/announcements_provider.dart';
+import '../widgets/progressive_announcement_image.dart';
 
 /// La Cartelera del administrador: todas las novedades con su estado, su
 /// vigencia y su lugar en el carrusel, y las acciones para gestionarlas.
@@ -264,6 +268,7 @@ class _AdminAnnouncementCard extends StatelessWidget {
     final from = item.visibleFrom;
     final until = item.visibleUntil;
     final position = item.position;
+    final narrow = MediaQuery.sizeOf(context).width < 600;
     return Card(
       key: ValueKey('admin-announcement-${item.id}'),
       margin: EdgeInsets.zero,
@@ -272,27 +277,42 @@ class _AdminAnnouncementCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              item.displayTitle,
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.bold,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _CoverThumbnail(item: item, narrow: narrow),
+                SizedBox(width: narrow ? 12 : 24),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.displayTitle,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      AnnouncementStatusLabel(status: item.status, id: item.id),
+                      const SizedBox(height: 8),
+                      Text(
+                        from == null
+                            ? 'Se ve desde: la publicación'
+                            : 'Se ve desde: ${formatUiDateTime(from)}',
+                      ),
+                      Text(
+                        until == null
+                            ? 'Sin fecha de fin'
+                            : 'Se deja de ver: ${formatUiDateTime(until)}',
+                      ),
+                      if (position != null)
+                        Text('En el carrusel: posición $position'),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            AnnouncementStatusLabel(status: item.status, id: item.id),
-            const SizedBox(height: 8),
-            Text(
-              from == null
-                  ? 'Se ve desde: la publicación'
-                  : 'Se ve desde: ${formatUiDateTime(from)}',
-            ),
-            Text(
-              until == null
-                  ? 'Sin fecha de fin'
-                  : 'Se deja de ver: ${formatUiDateTime(until)}',
-            ),
-            if (position != null) Text('En el carrusel: posición $position'),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -330,6 +350,52 @@ class _AdminAnnouncementCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// La miniatura de la portada de una fila de gestión. Sin imágenes, o con una
+/// imagen sin miniatura firmada, muestra el marcador (el mismo de la lista de
+/// los socios), así las filas quedan alineadas. Nunca baja el original.
+class _CoverThumbnail extends StatelessWidget {
+  const _CoverThumbnail({required this.item, required this.narrow});
+
+  final AdminAnnouncement item;
+  final bool narrow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final thumbnail = item.coverThumbnailUrl;
+    Widget placeholder() => ColoredBox(
+      key: ValueKey('admin-announcement-cover-placeholder-${item.id}'),
+      color: theme.colorScheme.primaryContainer,
+      child: Icon(
+        Icons.campaign_outlined,
+        size: 36,
+        color: theme.colorScheme.onPrimaryContainer,
+      ),
+    );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        key: ValueKey('admin-announcement-cover-${item.id}'),
+        width: narrow ? 72 : 144,
+        height: narrow ? 88 : 112,
+        child: thumbnail == null
+            ? placeholder()
+            : ProgressiveAnnouncementImage(
+                imageId: item.coverImageId,
+                layers: [
+                  CoverLayer(thumbnail, AnnouncementImageVariant.thumbnail),
+                ],
+                cacheWidth: kAnnouncementImageCacheWidth,
+                fit: BoxFit.contain,
+                placeholder: (_) => placeholder(),
+                error: (_) => placeholder(),
+              ),
       ),
     );
   }

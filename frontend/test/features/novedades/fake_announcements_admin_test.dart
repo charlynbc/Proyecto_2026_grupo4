@@ -4,6 +4,7 @@ import 'package:agenda_medica/features/novedades/models/announcement_detail.dart
 import 'package:agenda_medica/features/novedades/models/announcement_draft.dart';
 import 'package:agenda_medica/features/novedades/repositories/announcements_repository.dart';
 import 'package:agenda_medica/features/novedades/repositories/fake_announcements_repository.dart';
+import 'package:agenda_medica/features/novedades/repositories/fake_cover_images.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // "Ahora" fijo: 14/11/2026 12:00 en Uruguay (15:00 UTC).
@@ -83,6 +84,65 @@ void main() {
         );
       },
     );
+
+    test('con los datos de ejemplo solo la novedad 4 trae miniatura', () async {
+      final items = await FakeAnnouncementsRepository(now: () => _now)
+          .adminList();
+
+      final byId = {for (final i in items) i.id: i};
+      expect(byId[4]!.coverImageId, 4);
+      expect(byId[4]!.coverThumbnailUrl, solidColorPngDataUrl(0, 90, 200));
+      for (final id in [1, 2, 3, 5]) {
+        expect(byId[id]!.coverThumbnailUrl, isNull, reason: 'novedad $id');
+      }
+    });
+
+    test('con los datos de ejemplo la portada tiene el id de la primera '
+        'imagen y la novedad sin imágenes no tiene', () async {
+      final items = await FakeAnnouncementsRepository(now: () => _now)
+          .adminList();
+
+      expect(
+        {for (final i in items) i.id: i.coverImageId},
+        {1: null, 2: 2, 3: 3, 4: 4, 5: 5},
+      );
+    });
+
+    test('la portada es la imagen de menor orden, no la primera de la '
+        'lista', () async {
+      final repo = _fake([
+        FakeAnnouncementEntry(
+          detail: AnnouncementDetail(
+            id: 1,
+            title: 'Novedad 1',
+            text: 'Texto 1',
+            publishedAt: DateTime.utc(2026, 11, 1),
+            images: const [
+              AnnouncementImage(
+                id: 11,
+                order: 1,
+                url: 'https://example.invalid/segunda.png',
+                thumbnailUrl: 'https://example.invalid/mini-segunda.jpg',
+              ),
+              AnnouncementImage(
+                id: 10,
+                order: 0,
+                url: 'https://example.invalid/primera.png',
+                thumbnailUrl: 'https://example.invalid/mini-primera.jpg',
+              ),
+            ],
+          ),
+        ),
+      ]);
+
+      final item = (await repo.adminList()).single;
+
+      expect(item.coverImageId, 10);
+      expect(
+        item.coverThumbnailUrl,
+        'https://example.invalid/mini-primera.jpg',
+      );
+    });
 
     test('trae la posición del carrusel y la vigencia guardada', () async {
       final until = DateTime.utc(2026, 12, 1, 3);

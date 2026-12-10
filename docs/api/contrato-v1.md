@@ -22,7 +22,8 @@ Estado del documento: **PROPUESTA del frontend**, 14/10/2026, rama `docs/contrat
 | Sesión renovable | El refresh token viaja en una cookie `HttpOnly`, `Secure`, `SameSite=Lax` del mismo origen. Nunca aparece en el cuerpo JSON. |
 | Estados de éxito | `200` lectura o acción correcta, `201` alta, `202` solicitud aceptada sin revelar resultado, `204` sin cuerpo. |
 | Quién es el usuario | El servidor deduce el socio, el funcionario o el médico del token. **Ningún endpoint recibe `socioId`, `medicoId` ni `funcionarioId` del propio usuario en la ruta ni en el cuerpo** (S06, S23, S13). |
-| Autorización | Se verifica en el servidor en cada pedido (RNF-05). Una cuenta inactivada o una sesión revocada recibe `401 NO_AUTENTICADO` en el pedido siguiente. La navegación del cliente según el rol es solo comodidad. |
+| Autorización | Se verifica en el servidor en cada pedido (RNF-05). Una cuenta inactivada o una sesión revocada recibe `401` en el pedido siguiente. Un token de acceso rechazado recibe el `401` sin cuerpo, solo con la cabecera `WWW-Authenticate`; `401 NO_AUTENTICADO` es la respuesta a un pedido sin token en un endpoint protegido. La navegación del cliente según el rol es solo comodidad. |
+| Token de acceso | Es un JWT que el cliente no necesita leer. Lleva el claim `sid` con el identificador de su sesión (texto, en decimal). El servidor rechaza con `401` sin cuerpo un token sin `sid`, como los emitidos antes de este cambio; el cliente renueva la sesión con la cookie y repite el pedido. |
 
 ### 1.2 Fechas, horas y zona horaria
 
@@ -192,15 +193,45 @@ Los nombres de operación, DTO y parámetro de esta tabla son los del Diseño. E
 | 34 | `GET /api/estadisticas/especialidades` | `EstadisticaService.calcularPorEspecialidad(filtro)` | `FiltroEstadisticaDTO`, `EstadisticaEspecialidadDTO` | S20 | 39 |
 | 35 | `GET /api/estadisticas/turnos` | `EstadisticaService.calcularPorTurno(filtro)` | `FiltroEstadisticaDTO`, `EstadisticaTurnoDTO` | S21 | 40 |
 | 36 | `GET /api/estadisticas/consultas` | `EstadisticaService.calcularConsultas(filtro)` | `FiltroEstadisticaDTO`, `EstadisticaConsultaDTO` | S22 | 41 |
+| 37 | `GET /api/socios/me/pases/disponibles` | - | `PaseDTO` | - | 09 |
 | 38 | `POST /api/medico/consultas/{id}/cancelar` | `CancelacionService.cancelarPorMedico(medicoId, consultaId, motivo)` (S25) | `CancelacionMedicoDTO`, `CancelacionDTO` | S25 | 27 |
 | 39 | `POST /api/medico/turnos/{id}/cancelar` | ídem con alcance de turno completo (S25) | `CancelacionMedicoDTO`, `CancelacionTurnoDTO` | S25 | 27 |
 | 40 | `GET /api/medico/pacientes/{socioId}/historia-clinica` | lectura de la historia del paciente con consulta habilitante (sin operación propia en 2.1 a 2.7) | `HistoriaDTO`, `AtencionDTO` | - | 22 |
 | 41 | `GET /api/medico/atenciones` | consulta de las atenciones registradas por el médico (sin operación propia en 2.1 a 2.7) | `AtencionMedicaDTO` | - | 25 |
 | 42 | `GET /api/medico/atenciones/{idAtencion}` | detalle de una atención propia | `AtencionMedicaDTO` | - | 25 |
 | 43 | `GET /api/medico/pases` | consulta de los pases emitidos por el médico (sin operación propia en 2.1 a 2.7) | `PaseEmitidoDTO` | - | 26 |
+| 44 | `POST /api/funcionario/consultas/{id}/cancelar` | `CancelacionService.cancelarPorFuncionario(funcionarioId, consultaId, motivo)` | `CancelacionFuncionarioRequest` | S24 | 19 |
+| 45 | `POST /api/auth/cambiar-contrasena` | - | - | - | 04 |
+| 46 | `GET /api/cuentas/me` | - | - | - | 06 |
+| 47 | `PATCH /api/cuentas/me` | - | - | - | 06 |
+| 48 | `POST /api/auth/recuperacion/solicitar` | - | - | - | 05 |
+| 49 | `POST /api/auth/recuperacion/completar` | - | - | - | 05 |
+| 50 | `POST /api/auth/cambio-correo/confirmar` | - | - | - | 06 |
+| 51 | `PATCH /api/turnos-semanales/{id}` | - | `TurnoSemanalDTO` | - | 20 |
+| 52 | `POST /api/especialidades/importaciones/previsualizar` | - | `PrevisualizacionDTO` | - | 30 |
+| 53 | `POST /api/especialidades/importaciones/confirmar` | - | `ResultadoImportacionDTO` | - | 30 |
+| 54 | `POST /api/usuarios/importaciones/previsualizar` | - | `PrevisualizacionDTO` | - | 32 |
+| 55 | `POST /api/usuarios/importaciones/confirmar` | - | `ResultadoImportacionDTO` | - | 32 |
+| 56 | `POST /api/consultorios/importaciones/previsualizar` | - | `PrevisualizacionDTO` | - | 34 |
+| 57 | `POST /api/consultorios/importaciones/confirmar` | - | `ResultadoImportacionDTO` | - | 34 |
+| 58 | `PATCH /api/usuarios/{id}` | - | - | - | 38 |
+| 59 | `PATCH /api/especialidades/{id}` | - | - | - | 38 |
+| 60 | `PATCH /api/consultorios/{id}` | - | - | - | 38 |
+| 61 | `POST /api/usuarios/{id}/inactivar` | - | `EstadoCuentaResponse` | - | 45 |
+| 62 | `POST /api/usuarios/{id}/reactivar` | - | `EstadoCuentaResponse` | - | 45 |
 | 63 | `POST /api/auth/primer-ingreso/validar` | validación anticipada sin consumo; devuelve los datos de contacto guardados para precargar el formulario (extensión de RF-02) | `ValidarEnlaceRequest`, `DatosContactoEnlaceResponse` | S02 | 02 |
 | 64 | `POST /api/auth/recuperacion/validar` | validación anticipada sin consumo (extensión de RF-05) | `ValidarEnlaceRequest` | - | 05 |
+| 65 | `POST /api/anuncios` | - | - | - | 28 |
+| 66 | `GET /api/anuncios` | - | - | - | 07 |
+| 67 | `GET /api/anuncios/{id}` | - | - | - | 07 |
+| 68 | `GET /api/usuarios/{id}` | - | - | - | 38 |
+| 69 | `GET /api/estadisticas/inasistencias` | - | - | - | 42 |
+| 70 | `GET /api/estadisticas/pases` | - | - | - | 43 |
+| 71 | `GET /api/estadisticas/franjas` | - | - | - | 44 |
+| 72 | `POST /api/turnos-semanales/{id}/consultorio/vista-previa` | - | - | - | 20 |
 | 73 | `POST /api/dispositivos/baja` | baja del destino push antes de cerrar sesión (sin operación en 2.1 a 2.7) | - | - | RNF-23 |
+
+Un "-" en Operación del Diseño o en Secuencia indica que el Documento de Diseño no define una operación o un diagrama para ese endpoint.
 
 La numeración `#1` a `#36` es la de `docs/api/endpoints-usados.md`; los números posteriores al #36 se reflejan en ambos documentos (el #37 es pases disponibles; el #44 es cancelación por funcionario).
 
@@ -230,7 +261,7 @@ Cada endpoint indica: roles, RF, operación del Diseño, parámetros, respuesta 
 { "ci": "45678911", "password": "claveSegura1", "acceso": "SOCIO" }
 ```
 
-**Qué se devuelve y cuándo.** Responde `200` solo si se cumplen **todas** estas condiciones: existe una cuenta para esa CI **en ese acceso**, la contraseña coincide, la cuenta está habilitada y completó el primer ingreso. En cualquier otro caso responde **siempre la misma respuesta**, el mismo `401 CREDENCIALES_INVALIDAS` con el mismo mensaje: CI inexistente, contraseña incorrecta, cuenta inactivada, cuenta pendiente de primer ingreso, o CI de empleado probada en el acceso de socios (y al revés). El rol de la sesión lo fija la cuenta, no la pantalla (S01). El cliente no puede deducir cuál de los datos falló ni si la cuenta existe (RF-01, RNF-10).
+**Qué se devuelve y cuándo.** Responde `200` solo si se cumplen **todas** estas condiciones: existe una cuenta para esa cédula **en ese acceso**, la contraseña coincide, la cuenta está habilitada y completó el primer ingreso. En cualquier otro caso responde **siempre la misma respuesta**, el mismo `401 CREDENCIALES_INVALIDAS` con el mismo mensaje: CI inexistente, contraseña incorrecta, cuenta inactivada, cuenta pendiente de primer ingreso, o CI de empleado probada en el acceso de socios (y al revés). El rol de la sesión lo fija la cuenta, no la pantalla (S01). El cliente no puede deducir cuál de los datos falló ni si la cuenta existe (RF-01, RNF-10).
 
 **Respuesta 200** (`SesionDTO`, con el `TokenDTO` de `emitirJWT` aplanado)
 
@@ -279,7 +310,8 @@ Sin cuerpo. Rota el refresh: invalida el anterior y emite otro en la cookie. **P
 
 | Status | `code` | Cuándo |
 |---|---|---|
-| 401 | `SESION_INVALIDA` | No hay cookie, está vencida o revocada, o la cuenta fue inactivada. El cliente descarta sus credenciales y vuelve al login. |
+| 401 | `REFRESH_FALTANTE` | El pedido no trae la cookie de renovación. El cliente descarta sus credenciales y vuelve al login. |
+| 401 | `REFRESH_INVALIDO` | La cookie no corresponde a una sesión vigente (vencida, revocada o ya usada) o la cuenta fue inactivada. El cliente descarta sus credenciales y vuelve al login. |
 
 <a id="e03"></a>
 #### #3 · `POST /api/auth/logout`
@@ -291,9 +323,9 @@ Sin cuerpo. Revoca la sesión en el servidor y borra la cookie de renovación. E
 
 **Respuesta 204**, sin cuerpo.
 
-**Errores:** `401 NO_AUTENTICADO` si el token de acceso falta o no es válido (el cliente igualmente descarta sus credenciales).
+**Errores:** `401 NO_AUTENTICADO` si el token de acceso falta; `401` sin cuerpo si el servidor lo rechaza (el cliente igualmente descarta sus credenciales).
 
-**Comportamiento implementado:** requiere JWT de acceso mediante `Authorization: Bearer`; la cookie `refresh_token` se revoca si está presente, y se devuelve `204` borrando la cookie de renovación. No existe validación CSRF en `SecurityConfig` y **no se devuelve** `403 CSRF_INVALIDO`. La exigencia de CSRF para operaciones basadas en cookie de la arquitectura 8.3 sigue como **deuda de seguridad P-02**; resolverla requiere una decisión de arquitectura y coordinación con frontend, no solamente agregar un error al contrato.
+**Comportamiento implementado:** requiere JWT de acceso mediante `Authorization: Bearer`; se revocan la sesión del claim `sid` del token y, si está presente, la de la cookie `refresh_token`, y se devuelve `204` borrando la cookie de renovación. El token de acceso usado deja de servir desde el pedido siguiente. No existe validación CSRF en `SecurityConfig` y **no se devuelve** `403 CSRF_INVALIDO`. La exigencia de CSRF para operaciones basadas en cookie de la arquitectura 8.3 sigue como **deuda de seguridad P-02**; resolverla requiere una decisión de arquitectura y coordinación con frontend, no solamente agregar un error al contrato.
 
 <a id="e04"></a>
 #### #4 · `POST /api/auth/primer-ingreso/solicitar`
@@ -408,7 +440,7 @@ Cambia la contraseña del usuario autenticado. La identidad sale del JWT; el cli
 
 **Respuesta 204**, sin cuerpo.
 
-**Sesiones después del cambio (decisión del backend, el RF no la fija):** se revocan **todas las demás sesiones** de la cuenta; la sesión actual (la cookie de renovación que acompaña el pedido) sobrevive. Si el pedido no trae cookie, se revocan todas y el cliente tendrá que iniciar sesión de nuevo al vencer el access token. Dos cambios concurrentes sobre la misma cuenta se serializan (bloqueo de la fila): el segundo verifica la contraseña ya actualizada por el primero.
+**Sesiones después del cambio (decisión del backend, el RF no la fija):** se revocan **todas las demás sesiones** de la cuenta, y sus tokens de acceso dejan de servir en el pedido siguiente; la sesión actual (la cookie de renovación que acompaña el pedido) sobrevive. Si el pedido no trae cookie, se revocan todas, incluida la del token usado, que deja de servir de inmediato: el cliente tiene que iniciar sesión de nuevo. Dos cambios concurrentes sobre la misma cuenta se serializan (bloqueo de la fila): el segundo verifica la contraseña ya actualizada por el primero. Sin cookie, el segundo recibe `401` sin cuerpo si llega después de que el primero confirme.
 
 **Errores**
 
@@ -416,7 +448,7 @@ Cambia la contraseña del usuario autenticado. La identidad sale del JWT; el cli
 |---|---|---|
 | 400 | `VALIDACION` | Falta un campo o la contraseña nueva no cumple la longitud. |
 | 400 | `CONTRASENA_ACTUAL_INCORRECTA` | La contraseña actual no coincide. No es un `401` para que el cliente no dispare el flujo de refresh (5.1). |
-| 401 | `NO_AUTENTICADO` | Sin sesión válida, o la cuenta fue inactivada. |
+| 401 | `NO_AUTENTICADO` | El pedido no trae token de acceso. Un token rechazado (vencido, de una sesión revocada o de una cuenta inactivada) recibe `401` sin cuerpo. |
 
 ### 3.2 Catálogos de apoyo
 
@@ -980,7 +1012,7 @@ El `socioId` sale del token. Toda la validación y la inserción ocurren en una 
 | 409 | `LIMITE_TOTAL` | Ya tiene 3 consultas activas (misma definición de «activa»). || 409 | `SUPERPOSICION_CONSULTA` | Se solapa en el tiempo con otra consulta agendada del socio. |
 | 409 | `PASE_NO_VALIDO` | La especialidad requiere pase y no hay uno utilizable: no existe, es de otro socio o de otra especialidad, ya se usó (también si lo usó una reserva simultánea) o vence antes de la fecha de la consulta. |
 
-Preguntas relacionadas: P-07, P-08.
+Preguntas relacionadas: P-07, P-08 (resuelta por el endpoint de pases disponibles, sección 3.5).
 
 <a id="e18"></a>
 #### #18 · `GET /api/consultas`
@@ -1150,6 +1182,45 @@ Los filtros se combinan con AND. **Decisión sobre paginación:** RF-12 no la ex
 
 **Errores:** `404 HISTORIA_NO_ENCONTRADA` si la atención no existe **o** es de otra persona (mismo mensaje y mismo status, para no revelar su existencia); `400 VALIDACION` si el id no es numérico; `401`; `403` rol distinto de SOCIO.
 
+<a id="e37"></a>
+#### #37 · `GET /api/socios/me/pases/disponibles`
+
+- **Roles:** SOCIO (solo los propios).
+- **RF:** RF-09. **Clase:** `PaseController` → `PaseService` → `PaseRepository`. **Estado:** IMPLEMENTADA EN BACKEND.
+
+Sin parámetros ni cuerpo. El servidor toma la identidad del socio del `sub` del JWT; un `socioId` enviado por el cliente no se usa.
+
+Devuelve los pases del socio que cumplen las dos condiciones: no vencieron (`venceEl` es hoy o una fecha posterior, con el "hoy" de `America/Montevideo`) y ninguna consulta no cancelada los está usando. Orden fijo: `venceEl` ascendente y, ante empate, `id` ascendente. La lista no está paginada.
+
+**Respuesta 200** (`List<PaseDTO>`; vacía `[]` si no hay pases disponibles)
+
+```json
+[
+  {
+    "id": 77,
+    "especialidadDestino": { "id": 3, "nombre": "Cardiología", "requierePase": true },
+    "emitidoEn": "2026-10-20T14:30:00Z",
+    "venceEl": "2026-11-19"
+  }
+]
+```
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | entero | Identificador del pase. |
+| `especialidadDestino` | objeto | `id`, `nombre` y `requierePase` de la especialidad para la que vale el pase. |
+| `emitidoEn` | instante ISO 8601 con desfase | Sale en UTC, con el sufijo `Z`. |
+| `venceEl` | fecha `aaaa-mm-dd` | Último día en que el pase está vigente. |
+
+**Errores**
+
+| Status | `code` | Cuándo |
+|---|---|---|
+| 401 | `NO_AUTENTICADO` | Pedido sin token. |
+| 401 | `TOKEN_INVALIDO` | El identificador del token no es un entero positivo. |
+| 401 | sin cuerpo | El servidor rechaza el token: está vencido, o la cuenta ya no está habilitada, no completó el primer ingreso o cambió de rol. La respuesta trae la cabecera `WWW-Authenticate`. |
+| 403 | `ACCESO_DENEGADO` | El rol no es SOCIO. |
+
 ### 3.6 Funcionario: suspensión, rehabilitación, llegada y agendas
 
 El cuerpo de suspender y rehabilitar usa `FiltroFechasDTO` y una lista de ids:
@@ -1312,7 +1383,7 @@ Reactiva turnos suspendidos sin modificar médico, especialidad, fecha, consulto
 - **Roles:** FUNCIONARIO.
 - **RF:** RF-16. **Diseño:** sin operación propia; derivado de S10 (`buscarAgendadasHoy(ci)`). **Estado:** PROPUESTA.
 
-Devuelve las consultas **en `AGENDADA` de hoy** del socio con esa CI (mismo criterio que `buscarAgendadasHoy(ci)`) y, en `llegada`, la llegada de hoy si ya se registró, para que el cliente no ofrezca registrarla otra vez.
+Devuelve las consultas **en `AGENDADA` de hoy** del socio con esa cédula (mismo criterio que `buscarAgendadasHoy(ci)`) y, en `llegada`, la llegada de hoy si ya se registró, para que el cliente no ofrezca registrarla otra vez.
 
 | Parámetro | Tipo | Obligatorio | Notas |
 |---|---|---|---|
@@ -2032,7 +2103,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 { "aPedidoDelSocio": false, "motivo": "Se rompió el equipo del consultorio" }
 ```
 
-- **Reglas:** debe estar `AGENDADA` y faltar al menos 2 horas para el inicio (el cliente puede apoyarse en el campo `cancelable` de la fila 28 para no ofrecer la acción cuando ya no corresponde; el `409` de esta fila sigue siendo la protección final, porque la hora pasa entre la consulta y el pedido); la cancela el funcionario, registra `cancelada_por` con su ID y deja `CANCELADA_SOCIO` (a pedido del socio, sin motivo) o `CANCELADA_INSTITUCION` con `motivo_cancelacion` (por otro motivo). Un funcionario no puede cancelar una consulta de su propia persona, aunque tenga otra cuenta de socio. Genera notificación `CANCELACION`, que se entrega por el despacho genérico (correo y push, RNF-24) con la especialidad, el médico, la fecha en formato `dd/mm/aaaa` (RNF-20) y la hora de 24 h de la consulta en los dos casos: a pedido del socio, `Tu consulta de Cardiología con Marta Rodríguez del 20/10/2026 a las 09:00 fue cancelada a tu solicitud.`; por otro motivo, `Tu consulta de Cardiología con Marta Rodríguez del 20/10/2026 a las 09:00 fue cancelada por la institución. Motivo: {motivo}`, sin nombrar al funcionario. El pase se libera por estado si continúa vigente y el número vuelve a estar disponible si se cumplen las reglas temporales. El socio ve el motivo en el detalle de su consulta (#19, campo `motivoCancelacion`) y en el texto de la notificación.
+- **Reglas:** debe estar `AGENDADA` y faltar al menos 2 horas para el inicio (el cliente puede apoyarse en el campo `cancelable` de la fila 28 para no ofrecer la acción cuando ya no corresponde; el `409` de esta fila sigue siendo la protección final, porque la hora pasa entre la consulta y el pedido); la cancela el funcionario, registra `cancelada_por` con su ID y deja `CANCELADA_SOCIO` (a pedido del socio, sin motivo) o `CANCELADA_INSTITUCION` con `motivo_cancelacion` (por otro motivo). Un funcionario no puede cancelar una consulta de su propia persona, aunque tenga otra cuenta de socio. Genera notificación `CANCELACION`, que se entrega por el despacho genérico (correo y push, RNF-23) con la especialidad, el médico, la fecha en formato `dd/mm/aaaa` (RNF-20) y la hora de 24 h de la consulta en los dos casos: a pedido del socio, `Tu consulta de Cardiología con Marta Rodríguez del 20/10/2026 a las 09:00 fue cancelada a tu solicitud.`; por otro motivo, `Tu consulta de Cardiología con Marta Rodríguez del 20/10/2026 a las 09:00 fue cancelada por la institución. Motivo: {motivo}`, sin nombrar al funcionario. El pase se libera por estado si continúa vigente y el número vuelve a estar disponible si se cumplen las reglas temporales. El socio ve el motivo en el detalle de su consulta (#19, campo `motivoCancelacion`) y en el texto de la notificación.
 
 **Respuesta 200** (`estado` es el estado que quedó guardado: `CANCELADA_SOCIO` o `CANCELADA_INSTITUCION`)
 
@@ -2348,7 +2419,7 @@ Edita los datos personales permitidos. La identidad sale del JWT: nadie edita la
 | Status | `code` | Cuándo |
 |---|---|---|
 | 400 | `VALIDACION` | Cuerpo vacío de cambios, campo protegido o desconocido, formato inválido, teléfono de más de 30 caracteres, correo inválido. |
-| 401 | `NO_AUTENTICADO` | Sin sesión válida, o la cuenta fue inactivada. |
+| 401 | `NO_AUTENTICADO` | El pedido no trae token de acceso. Un token rechazado (vencido, de una sesión revocada o de una cuenta inactivada) recibe `401` sin cuerpo. |
 
 <a id="e50"></a>
 #### #50 · `POST /api/auth/cambio-correo/confirmar`
@@ -2404,7 +2475,7 @@ Aplica el cambio de correo pendiente. El enlace es de un solo uso, válido 24 ho
 }
 ```
 
-**Qué pasa después (interno y asíncrono, igual que #4):** si existe una cuenta habilitada y activada para esa CI en ese acceso, se envía al correo de la cuenta un enlace de un solo uso válido por 24 horas (`RECOVERY_URL + "?token=<token>"`, por defecto `http://localhost:5173/recuperacion`). El token es aleatorio de 256 bits y solo se guarda su hash SHA-256 (tabla `enlace_cuenta`, tipo `RECUPERACION`, separado de `PRIMER_INGRESO` y `CAMBIO_CORREO`). Si la CI figura en el padrón pero la cuenta todavía no se activó, el correo indica que debe usar "Es mi primera vez" (RF-05). Si la cuenta fue inactivada por un administrador, no se envía nada (mismo criterio que RF-02).
+**Qué pasa después (interno y asíncrono, igual que #4):** si existe una cuenta habilitada y activada para esa cédula en ese acceso, se envía al correo de la cuenta un enlace de un solo uso válido por 24 horas (`RECOVERY_URL + "?token=<token>"`, por defecto `http://localhost:5173/recuperacion`). El token es aleatorio de 256 bits y solo se guarda su hash SHA-256 (tabla `enlace_cuenta`, tipo `RECUPERACION`, separado de `PRIMER_INGRESO` y `CAMBIO_CORREO`). Si la CI figura en el padrón pero la cuenta todavía no se activó, el correo indica que debe usar "Es mi primera vez" (RF-05). Si la cuenta fue inactivada por un administrador, no se envía nada (mismo criterio que RF-02).
 
 **Anti-abuso (decisión del backend, el RF no lo fija):** si la cuenta ya tiene un enlace vigente creado hace menos de 60 segundos, no se genera ni envía otro; la respuesta es la misma. Pasado ese plazo, pedir uno nuevo invalida los anteriores. Así un pedido repetido no bombardea el correo ni invalida el enlace que ya viaja.
 
@@ -2917,13 +2988,14 @@ Al publicar, el servidor genera además la miniatura de cada imagen y la guarda 
 | 34 | `GET /api/estadisticas/especialidades` | | | | | ✔ |
 | 35 | `GET /api/estadisticas/turnos` | | | | | ✔ |
 | 36 | `GET /api/estadisticas/consultas` | | | | | ✔ |
-| 44 | `POST /api/funcionario/consultas/{id}/cancelar` | | | ✔ | | |
+| 37 | `GET /api/socios/me/pases/disponibles` | | ✔ | | | |
 | 38 | `POST /api/medico/consultas/{id}/cancelar` | | | | ✔ | |
 | 39 | `POST /api/medico/turnos/{id}/cancelar` | | | | ✔ | |
 | 40 | `GET /api/medico/pacientes/{socioId}/historia-clinica` | | | | ✔ | |
 | 41 | `GET /api/medico/atenciones` | | | | ✔ | |
 | 42 | `GET /api/medico/atenciones/{idAtencion}` | | | | ✔ | |
 | 43 | `GET /api/medico/pases` | | | | ✔ | |
+| 44 | `POST /api/funcionario/consultas/{id}/cancelar` | | | ✔ | | |
 | 45 | `POST /api/auth/cambiar-contrasena` | | ✔ | ✔ | ✔ | ✔ |
 | 46 | `GET /api/cuentas/me` | | ✔ | ✔ | ✔ | ✔ |
 | 47 | `PATCH /api/cuentas/me` | | ✔ | ✔ | ✔ | ✔ |
@@ -2951,6 +3023,7 @@ Al publicar, el servidor genera además la miniatura de cada imagen y la guarda 
 | 69 | `GET /api/estadisticas/inasistencias` | | | | | ✔ |
 | 70 | `GET /api/estadisticas/pases` | | | | | ✔ |
 | 71 | `GET /api/estadisticas/franjas` | | | | | ✔ |
+| 72 | `POST /api/turnos-semanales/{id}/consultorio/vista-previa` | | | ✔ | | |
 | 73 | `POST /api/dispositivos/baja` | | ✔ | | | |
 
 Además del rol, el servidor aplica la **propiedad del recurso**: el socio solo ve lo propio (#17 a #22, #32, #33, #73) y el médico solo lo propio (#29 a #31, #38 a #43). Y el **conflicto de interés** de 3.1.5 (#26, #27, #31, #38, #39, #40). En #45, #46 y #47 la cuenta operada es siempre la del token.
@@ -2959,7 +3032,7 @@ Además del rol, el servidor aplica la **propiedad del recurso**: el socio solo 
 
 ### 5.1 Forma del error
 
-Toda respuesta de error (4xx y 5xx) tiene este cuerpo y ningún otro campo:
+Toda respuesta de error (4xx y 5xx) tiene este cuerpo y ningún otro campo, salvo el `401` de un token de acceso rechazado, que no tiene cuerpo:
 
 ```json
 {
@@ -2981,8 +3054,8 @@ Qué hace el cliente por status: `401` fuera del login → intenta `refresh` una
 | Status | `code` | Cuándo |
 |---|---|---|
 | 400 | `VALIDACION` | Pedido mal formado o dato inválido (falta un campo, formato, rango, orden desconocido). El `message` dice cuál. |
-| 401 | `NO_AUTENTICADO` | Falta autenticación o la sesión no es válida (RNF-05, RNF-08). |
-| 401 | `TOKEN_INVALIDO` | El token proporcionado no se puede validar o contiene un identificador inválido; el cliente debe descartar las credenciales. |
+| 401 | `NO_AUTENTICADO` | El pedido a un endpoint protegido no trae token de acceso. También lo devuelven el cambio de contraseña y la edición de datos propios si la cuenta deja de estar habilitada mientras se procesa el pedido. Un token rechazado recibe `401` sin cuerpo (RNF-05, RNF-08). |
+| 401 | `TOKEN_INVALIDO` | Comprobación de respaldo en los endpoints: el identificador de cuenta del token no es un entero positivo. No llega a verse, porque la validación rechaza antes ese token con `401` sin cuerpo. |
 | 403 | `ACCESO_DENEGADO` | El rol no puede usar este endpoint. |
 | 404 | `NO_ENCONTRADO` | El recurso no existe, o existe pero es de otra persona (P-10). |
 | 500 | `ERROR_INTERNO` | Falla inesperada. Mensaje fijo: "Ocurrió un problema de nuestro lado. Intentá de nuevo en unos minutos." |
@@ -2992,7 +3065,8 @@ Qué hace el cliente por status: `401` fuera del login → intenta `refresh` una
 | Status | `code` | Endpoint | Cuándo |
 |---|---|---|---|
 | 401 | `CREDENCIALES_INVALIDAS` | #1 | Cualquier rechazo del login, sin distinguir motivo. |
-| 401 | `SESION_INVALIDA` | #2 | Cookie de renovación ausente, vencida o revocada. |
+| 401 | `REFRESH_FALTANTE` | #2 | El pedido no trae la cookie de renovación. |
+| 401 | `REFRESH_INVALIDO` | #2 | La cookie no corresponde a una sesión vigente (vencida, revocada o ya usada) o la cuenta fue inactivada. |
 | 400 | `ENLACE_INVALIDO` | #5, #49, #50 | Enlace inexistente, vencido, usado, reemplazado o cuenta inactivada. |
 | 400 | `CONTRASENA_ACTUAL_INCORRECTA` | #45 | La contraseña actual no coincide. |
 
@@ -3159,7 +3233,7 @@ Las cuatro pantallas con contenido tienen una barra inferior con "Agendar", "Mis
 
 - **Se ve:** "← Confirmar consulta". "Resumen de la consulta": Especialidad, Médico, Fecha, "Hora del número" (09:20 – 09:40), Número (4) y Consultorio ("12 · Piso 2"). Recuadro "Pase": "Esta especialidad requiere pase. Se usará el pase a Cardiología, vigente hasta 12/12/2026. Se consume al confirmar." Recuadro "Tus consultas activas": "En total: 1 de 3. En Cardiología: 0 de 1." Error de ejemplo: "Otro socio agendó este número antes. Elija otro número disponible." Botones "Confirmar" y "Volver".
 - **Endpoints:** el resumen sale del `NumeroDisponibleDTO` elegido en #16. "Confirmar" → #17 con `numeroId` y `paseId`; los errores del recuadro son `409 NUMERO_NO_DISPONIBLE` y los demás de #17 (`LIMITE_TOTAL`, `LIMITE_ESPECIALIDAD`, `PASE_NO_VALIDO`, etc.).
-- **Brechas:** el recuadro "Pase" necesita conocer, antes de confirmar, qué pase usará el socio y hasta cuándo vale (P-08 y P-29). El recuadro "Tus consultas activas" necesita el conteo y los límites 3 y 1, que son parámetros del servidor y no vienen en ningún endpoint (P-29).
+- **Brechas:** el recuadro "Pase" necesita conocer, antes de confirmar, qué pase usará el socio y hasta cuándo vale (P-08, resuelta por el endpoint de pases disponibles, sección 3.5, y P-29). El recuadro "Tus consultas activas" necesita el conteo y los límites 3 y 1, que son parámetros del servidor y no vienen en ningún endpoint (P-29).
 
 #### 6.2.4 Consultar histórico de agendas (imagen 9) · RF-11
 
@@ -3189,7 +3263,7 @@ Las cuatro pantallas con contenido tienen una barra inferior con "Agendar", "Mis
 | 6.1.10 Estadísticas | 39, 40, 41 | #34, #35, #36 |
 | 6.2.1 Iniciar sesión y primer ingreso (móvil) | 01, 02 | #1, #2, #3, #4, #5, #33, #73 |
 | 6.2.2 Consultar disponibilidad | 08 | #16, #6, #10 |
-| 6.2.3 Agendar consulta (confirmar) | 09 | #17 (y #22 para el pase, P-08) |
+| 6.2.3 Agendar consulta (confirmar) | 09 | #17 (y #37 para el pase, P-08 resuelta por el endpoint de pases disponibles, sección 3.5) |
 | 6.2.4 Mis consultas | 11 | #18, #6, #10 (#19 y #20 sin pantalla dibujada) |
 | 6.2.5 Mi historia clínica | 12 | #21, #22, #6, #10 |
 | Sin pantalla en los mockups | RNF-23 | #32, #33, #73 (el dispositivo se registra al iniciar sesión un socio en Android y se da de baja antes de cerrar sesión) |
@@ -3215,6 +3289,7 @@ Las rutas que propone este contrato se detallan en la sección 3. Decisiones sob
 
 12. **P-14 resuelta (RNF-23, #32, #33 y #73):** la lista de avisos del socio no tiene estado leído/no leído en esta versión: muestra todo, y marcar como leído queda como mejora futura (necesita una columna nueva en `notificacion`). Los recordatorios con `programada_para` en el futuro no se listan; aparecen cuando llega su hora. Los avisos no tienen límite de retención en esta versión. El token push se da de baja al cerrar sesión (el cliente llama a #73 antes de #3, que no conoce el dispositivo); si otro socio inicia sesión en el mismo dispositivo, #33 reasigna el token al socio nuevo; el push web no existe (RNF-23 lo limita a Android).
 13. **P-23 resuelta (RNF-23, #32):** el cliente consulta la lista de avisos al abrir la pantalla y al volver a verla, como el resto de los listados; no hay consulta periódica. En Android, el push avisa cuando la aplicación no está a la vista. Las consultas cada 15 s de #28 y #30 (arquitectura 8.5) no cambian.
+14. **P-08 resuelta (RF-09):** `GET /api/socios/me/pases/disponibles` (sección 3.5) lista los pases disponibles del socio, que así los conoce antes de agendar.
 
 ### 7.2 Contradicciones entre documentos
 
@@ -3255,7 +3330,6 @@ Todo lo que los requerimientos, los casos de uso y el Diseño no resuelven. **No
 | P-05 | ¿El backend puede distinguir en el mensaje de #5 una cuenta inactivada de un enlace vencido? Hoy van con el mismo código, y el aviso "pedí uno nuevo" no ayuda a una cuenta inactivada. | #5 | muestra el mensaje único. |
 | P-06 | Después de #5, ¿el cliente debe quedar con sesión iniciada o volver al login? CU 3.1.2 paso 12 dice "invita a iniciar sesión". | #5 | vuelve al login. |
 | P-07 | Si la especialidad requiere pase y el pedido de #17 no trae `paseId`: ¿el servidor busca el pase usable del socio (RF-09: "el sistema verifica que el socio tenga un pase") o rechaza? | #17 | siempre envía `paseId` cuando conoce el pase. |
-| P-08 | ¿Cómo conoce el socio sus pases disponibles **antes** de agendar? No hay endpoint que los liste; solo aparecen dentro de una atención (#22). RF-24 impide tener dos disponibles para la misma especialidad. | #16, #17, #22 | los saca de #22 y ofrece el pase `DISPONIBLE` de la especialidad. |
 | P-09 | RF-10 y RF-19 fijan reglas de cancelación (2 horas, sin llegada) con parámetros del servidor. ¿El `ConsultaDTO` debe indicar si la consulta puede cancelarse (por ejemplo un booleano), o el cliente intenta y reacciona al `409`? | #18, #19, #20 | ofrece cancelar solo las `AGENDADA` y reacciona a los `409`. |
 | P-10 | Status para un recurso de otra persona (consulta, atención, turno): `404` o `403` (contradicción C2). | #19, #20, #22, #30, #31 | trata ambos como "no disponible" con el mismo mensaje. |
 | P-11 | Paginación: `HistoriaDTO` (#21) no declara `Page<>`; la disponibilidad (#16) y las consultas de hoy son `List<>` sin tope. ¿Se pagina #16 y #21? ¿Cuál es el máximo de resultados de #16 (30 días × todos los médicos)? | #16, #21, #26 | asume los listados tal como figuran arriba. |
@@ -3273,13 +3347,13 @@ Todo lo que los requerimientos, los casos de uso y el Diseño no resuelven. **No
 | P-25 | Los mockups escriben "Dra. Apellido" y "Dr. Apellido" para los médicos (6.1.2, 6.1.4, 6.1.5, 6.1.6, 6.2.2 a 6.2.5). El modelo de datos no tiene ningún dato que indique el tratamiento (Persona solo tiene nombre, apellido y fecha de nacimiento). | #10, #16, #18, #21, #28, #29, #30 | muestra "nombre apellido" sin título. |
 | P-26 | Suspender y rehabilitar (6.1.4): la pantalla permite marcar filas de médicos y especialidades distintos, con los filtros en "Todos" y fechas vacías, y no tiene "seleccionar todos". `FiltroFechasDTO` (`medicoId`, `especialidadId`, `fechaDesde`, `fechaHasta`, los cuatro obligatorios en #24 y #25; #23 ya no lleva filtro) supone una sola combinación. ¿El filtro es opcional, o el cliente debe agrupar la selección y hacer un pedido por médico y especialidad? Complementa P-12. | #23, #24, #25 | exige que la selección sea de un solo médico y una sola especialidad, y envía como rango el menor y el mayor `fecha` seleccionados. |
 | P-27 | Registrar atención (6.1.7): la pantalla muestra "vence 11/01/2027" **antes de guardar** el pase, y el contrato solo envía `vigenciaDias`. ¿Desde cuándo cuenta la vigencia y el día de emisión entra o no? Además, la regla "no se puede emitir un pase si el socio ya tiene uno vigente o una consulta agendada en esa especialidad" no se puede comprobar antes de guardar: no hay endpoint para eso, y el `409 PASE_DUPLICADO` llega al finalizar. | #31 | calcula el vencimiento como hoy más `vigenciaDias` solo para mostrarlo, y deja la validación al servidor. |
-| P-29 | Confirmar consulta (6.2.3): "En total: 1 de 3. En Cardiología: 0 de 1." necesita el conteo de consultas activas y los **límites** (3 y 1), que son parámetros del servidor (3.1.3) y no viajan en ningún endpoint. "Se usará el pase a Cardiología, vigente hasta 12/12/2026" necesita el pase y su vencimiento antes de confirmar (ver P-07 y P-08). | #17, #18, #22 | cuenta las consultas `AGENDADA` de #18 cuyo día no terminó, no muestra los límites y no muestra el recuadro de pase si no conoce uno. |
+| P-29 | Confirmar consulta (6.2.3): "En total: 1 de 3. En Cardiología: 0 de 1." necesita el conteo de consultas activas y los **límites** (3 y 1), que son parámetros del servidor (3.1.3) y no viajan en ningún endpoint. "Se usará el pase a Cardiología, vigente hasta 12/12/2026" necesita el pase y su vencimiento antes de confirmar (ver P-07 y P-08, esta última resuelta por el endpoint de pases disponibles, sección 3.5). | #17, #18, #22 | cuenta las consultas `AGENDADA` de #18 cuyo día no terminó, no muestra los límites y no muestra el recuadro de pase si no conoce uno. |
 | P-30 | Mis consultas (6.2.4) tiene: búsqueda libre "especialidad o médico"; el chip "Canceladas", que agrupa `CANCELADA_SOCIO` y `CANCELADA_INSTITUCION`; chips para `AGENDADA`, `ATENDIDA` y `NO_ASISTIO` pero ninguno para `NO_ATENDIDA` ni `NO_SE_PRESENTO`; y tarjetas canceladas sin consultorio ni número. #18 solo admite un estado exacto, ids de especialidad y médico y devuelve siempre consultorio y número. ¿Se agrega búsqueda por texto y un filtro de varios estados? ¿La tarjeta cancelada oculta consultorio y número a propósito? Tampoco se dibuja cómo se cancela una consulta (RF-10). | #18, #20 | pide cada estado por separado y junta las dos canceladas en el cliente; filtra por texto en el cliente sobre la página recibida; ofrece cancelar solo desde la tarjeta de una `AGENDADA`. |
 | P-31 | Historia clínica (6.2.5): la tarjeta se despliega en la lista con afección, tratamiento, observaciones y pases. #21 no trae el contenido clínico, así que desplegar una tarjeta es un pedido a #22 y la lista de N atenciones puede hacer N pedidos. ¿La lista debe traer el contenido? ¿Qué se muestra si `tratamiento` u `observaciones` vienen vacíos? | #21, #22 | pide #22 al desplegar cada tarjeta, una vez, y oculta la sección vacía. |
 | P-32 | Cosas del contrato que ninguna pantalla dibuja: #14 (configuración semanal, sin acceso desde 6.1.4); #19 (detalle de consulta, las tarjetas de 6.2.4 ya traen todo); #20 (sin botón de cancelar); #32, #33 y #73 (sin pantalla de notificaciones ni de permiso de push); paginación de #12, #15, #18, #21 y #28 (ningún mockup tiene paginador); `orden` y `sentido` de #12 y #28; `cantidadPases` de #21; `cantidadReservados` de #29. Y a la inversa, hay un círculo sin rótulo arriba a la derecha de las pantallas móviles: ¿es perfil, notificaciones, otro? | #12, #14, #15, #18 a #21, #28, #29, #32, #33, #73 | usa los parámetros por defecto, sin controles de paginación ni de orden, hasta que se definan las pantallas. |
 | P-33 | Los textos de los mockups están en **usted** ("Revise su cédula y contraseña", "Elija otro número disponible") y los mensajes de este contrato están en **vos** ("Elegí otro", "Pedí uno nuevo", "No podés registrar"). Los mockups dan además textos exactos: login ("Los datos ingresados no son correctos. Revise su cédula y contraseña."), aviso ("El socio no tiene consultas agendadas para hoy.", "No puede registrar su propio aviso de llegada.") y agenda ("Otro socio agendó este número antes. Elija otro número disponible."). ¿Qué registro y qué textos devuelve el servidor en `message`? | todos los `message` | muestra el `message` tal como llega. |
 | P-34 | El enlace del correo de primer ingreso (#4, CU 3.1.2 paso 7). El cliente lo espera en `/primer-ingreso?token=<token>` y, al abrirse, no sabe si es de un socio o de un empleado: el token no dice el acceso. El cliente web usa rutas sin `#`, así que la dirección real es `https://<host>/primer-ingreso?token=<token>` y el servidor responde el `index.html` en esa ruta. ¿Qué dirección arma el backend en el correo? | #4, #5 | acepta `/primer-ingreso?token=`; si el enlace falla ofrece pedir otro eligiendo el acceso. |
-| P-35 | Sesión caída: `401 NO_AUTENTICADO` o `401 SESION_INVALIDA` valen igual para sesión vencida, revocada o cuenta inactivada. Al cliente le conviene decirle algo distinto a una persona cuya cuenta fue inactivada (que pida ayuda a la institución). ¿Se agrega un código aparte para la cuenta inactivada? Complementa P-05. | #2 y todo endpoint protegido | muestra un solo aviso que cubre las tres causas y sugiere comunicarse con la institución si no puede ingresar. |
+| P-35 | Sesión caída: un token de acceso rechazado recibe `401` sin cuerpo y la renovación responde `401 REFRESH_INVALIDO` (`REFRESH_FALTANTE` si no hay cookie), así que sesión vencida, revocada y cuenta inactivada se ven igual. Al cliente le conviene decirle algo distinto a una persona cuya cuenta fue inactivada (que pida ayuda a la institución). ¿Se agrega un código aparte para la cuenta inactivada? Complementa P-05. | #2 y todo endpoint protegido | muestra un solo aviso que cubre las tres causas y sugiere comunicarse con la institución si no puede ingresar. |
 | P-36 | Suspensión (S08): si la cantidad de consultas a cancelar cambia entre la vista previa (#23) y la confirmación (#24), ¿el `409 CONFIRMACION_DESACTUALIZADA` trae la nueva vista previa? **Propuesta:** sí, con el formato de `VistaPreviaSuspensionDTO` de #23, para que el cliente la muestre sin otra llamada. | #23, #24 | ante el 409 vuelve a llamar #23 y pide una nueva confirmación. |
 | P-37 | `suspenderFechas` del Diseño (`filtro`, `ids`, `cantidadConfirmada`) no incluye `observacion`, pero la secuencia S08 sí la usa para el aviso a los socios. **Propuesta:** mantener `observacion` (opcional) en #24. | #24 | envía `observacion` si el funcionario la escribe. |
 | P-38 | S18 muestra `crearConsultorio(número, nombre)` sin ubicación, y RF-33 pide nombre o número único y ubicación. El contrato (#9) usa `nombre` y `ubicacion`. ¿Qué campos lleva el alta? | #9 | envía `nombre` y `ubicacion`, como el contrato. |

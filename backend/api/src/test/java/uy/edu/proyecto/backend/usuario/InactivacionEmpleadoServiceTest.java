@@ -71,6 +71,7 @@ class InactivacionEmpleadoServiceTest {
 
         assertEquals(HttpStatus.CONFLICT, error.getStatus());
         assertEquals("AUTO_INACTIVACION_NO_PERMITIDA", error.getCode());
+        assertEquals("No podés inactivar tu propia cuenta", error.getMessage());
         verifyNoInteractions(repository, sesionRepository);
     }
 
@@ -156,6 +157,11 @@ class InactivacionEmpleadoServiceTest {
 
         assertEquals(HttpStatus.CONFLICT, error.getStatus());
         assertEquals("MEDICO_CON_TURNOS_ACTIVOS", error.getCode());
+        assertEquals(
+                "El médico tiene fechas de turnos activas cuyo día todavía no"
+                        + " terminó. Primero suspendelas desde la gestión de"
+                        + " turnos.",
+                error.getMessage());
         verify(repository, never()).inactivarCuenta(anyLong(), anyLong());
         verifyNoInteractions(sesionRepository);
     }
@@ -172,6 +178,11 @@ class InactivacionEmpleadoServiceTest {
 
         assertEquals(HttpStatus.CONFLICT, error.getStatus());
         assertEquals("MEDICO_CON_CONSULTAS_AGENDADAS", error.getCode());
+        assertEquals(
+                "El médico tiene consultas agendadas cuyo día todavía no"
+                        + " terminó. Primero suspendé las fechas de sus turnos"
+                        + " para cancelarlas.",
+                error.getMessage());
         verify(repository, never()).inactivarCuenta(anyLong(), anyLong());
     }
 
@@ -211,6 +222,7 @@ class InactivacionEmpleadoServiceTest {
 
         assertEquals(HttpStatus.CONFLICT, error.getStatus());
         assertEquals("AUTO_INACTIVACION_NO_PERMITIDA", error.getCode());
+        assertEquals("No podés reactivar tu propia cuenta", error.getMessage());
         verifyNoInteractions(repository, sesionRepository);
     }
 
@@ -262,6 +274,10 @@ class InactivacionEmpleadoServiceTest {
 
         assertEquals(HttpStatus.CONFLICT, error.getStatus());
         assertEquals("EMPLEADO_DUPLICADO", error.getCode());
+        assertEquals(
+                "La cédula ya tiene otra cuenta de empleado habilitada o"
+                        + " pendiente de primer ingreso",
+                error.getMessage());
         verify(repository, never()).reactivarCuenta(anyLong(), anyLong());
     }
 
@@ -300,6 +316,10 @@ class InactivacionEmpleadoServiceTest {
 
         assertEquals(HttpStatus.CONFLICT, error.getStatus());
         assertEquals("EMPLEADO_DUPLICADO", error.getCode());
+        assertEquals(
+                "La cédula ya tiene otra cuenta de empleado habilitada o"
+                        + " pendiente de primer ingreso",
+                error.getMessage());
     }
 
     @Test
