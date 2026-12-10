@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/forms/reveal_first_error.dart';
 import '../../../core/forms/trimmed_length_limiting_formatter.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/router/app_sections.dart';
@@ -74,6 +75,9 @@ class _NewAnnouncementScreenState extends ConsumerState<NewAnnouncementScreen> {
   String? _publishError;
   // Lo que falta del contenido (texto o imágenes), calculado al tocar Publicar.
   String? _contentError;
+  // Los mensajes de abajo, para llevar el primero con error a la vista.
+  final _visibilityMessageKey = GlobalKey();
+  final _contentMessageKey = GlobalKey();
   (String, String, String) _lastText = ('', '', '');
 
   @override
@@ -198,7 +202,16 @@ class _NewAnnouncementScreenState extends ConsumerState<NewAnnouncementScreen> {
       _contentError = contentError;
       _visibilityError = visibilityError;
     });
-    if (!formValid || contentError != null || visibilityError != null) return;
+    if (!formValid || contentError != null || visibilityError != null) {
+      revealFirstError(
+        _form,
+        messages: [
+          if (visibilityError != null) _visibilityMessageKey,
+          if (contentError != null) _contentMessageKey,
+        ],
+      );
+      return;
+    }
     setState(() => _submitting = true);
     try {
       final repository = await ref.read(announcementsRepositoryProvider.future);
@@ -302,11 +315,14 @@ class _NewAnnouncementScreenState extends ConsumerState<NewAnnouncementScreen> {
                       onEdited: _clearVisibilityError,
                     ),
                     if (_visibilityError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(_visibilityError!, style: errorStyle),
+                      KeyedSubtree(
+                        key: _visibilityMessageKey,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(_visibilityError!, style: errorStyle),
+                          ),
                         ),
                       ),
                     const SizedBox(height: 24),
@@ -386,13 +402,16 @@ class _NewAnnouncementScreenState extends ConsumerState<NewAnnouncementScreen> {
                       ),
                     const SizedBox(height: 24),
                     if ((_contentError ?? _publishError) != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            (_contentError ?? _publishError)!,
-                            style: errorStyle,
+                      KeyedSubtree(
+                        key: _contentMessageKey,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              (_contentError ?? _publishError)!,
+                              style: errorStyle,
+                            ),
                           ),
                         ),
                       ),
