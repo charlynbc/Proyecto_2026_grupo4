@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/forms/submit_state.dart';
 import '../../../core/network/api_exception.dart';
 import '../repositories/specialty_correction_repository.dart';
+import 'editable_specialty_provider.dart';
 import 'specialties_provider.dart';
 import 'specialty_correction_repository_provider.dart';
 import 'specialty_search_provider.dart';
@@ -41,7 +42,9 @@ class CorrectSpecialtyController extends Notifier<CorrectSpecialtyState> {
       state = const CorrectSpecialtyState(status: SubmitStatus.done);
     } on SpecialtyCorrectionException catch (e) {
       if (e.failure == SpecialtyCorrectionFailure.notFound) {
-        // La especialidad ya no está: el catálogo se vuelve a pedir.
+        // La especialidad ya no está: la pantalla y el catálogo se vuelven
+        // a pedir.
+        ref.invalidate(editableSpecialtyProvider(id));
         ref.invalidate(specialtiesProvider);
         ref.invalidate(specialtySearchProvider);
       }

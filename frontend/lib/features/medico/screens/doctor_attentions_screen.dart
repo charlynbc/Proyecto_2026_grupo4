@@ -198,6 +198,8 @@ class _DoctorAttentionsScreenState
                   ),
                 ),
                 specialties.when(
+                  skipLoadingOnReload: true,
+                  skipError: true,
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
                   error: (e, _) => Row(

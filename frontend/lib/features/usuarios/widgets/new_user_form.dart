@@ -419,6 +419,8 @@ class SpecialtiesPicker extends ConsumerWidget {
           style: Theme.of(context).textTheme.titleSmall,
         ),
         ...specialties.when(
+          skipLoadingOnReload: true,
+          skipError: true,
           loading: () => const [
             Padding(
               padding: EdgeInsets.all(8),

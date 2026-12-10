@@ -213,7 +213,7 @@ class _NewWeeklyShiftFormState extends ConsumerState<NewWeeklyShiftForm> {
                   })
                 : null,
           ),
-          if (specialties.hasError)
+          if (specialties.hasError && !specialties.hasValue)
             _CatalogError(
               message:
                   'No pudimos cargar las especialidades. Intentá de nuevo.',
@@ -269,7 +269,7 @@ class _NewWeeklyShiftFormState extends ConsumerState<NewWeeklyShiftForm> {
                 ? (value) => setState(() => _clinicId = value)
                 : null,
           ),
-          if (clinics.hasError)
+          if (clinics.hasError && !clinics.hasValue)
             _CatalogError(
               message: 'No pudimos cargar los consultorios. Intentá de nuevo.',
               onRetry: () => ref.invalidate(clinicsProvider),

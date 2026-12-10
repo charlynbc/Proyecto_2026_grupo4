@@ -17,6 +17,8 @@ import 'core/theme/app_scroll_behavior.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/models/user_role.dart';
 import 'features/auth/providers/session_provider.dart';
+import 'features/consultorios/providers/clinics_provider.dart';
+import 'features/especialidades/providers/specialties_provider.dart';
 import 'features/notificaciones/providers/push_navigation_provider.dart';
 import 'features/notificaciones/providers/push_notification_provider.dart';
 import 'features/notificaciones/providers/push_registration_provider.dart';
@@ -116,6 +118,14 @@ class _MyAppState extends ConsumerState<MyApp> {
           next.isAuthenticated && !(previous?.isAuthenticated ?? false);
       final lostSession =
           (previous?.isAuthenticated ?? false) && !next.isAuthenticated;
+      // Los catálogos compartidos no pasan de una cuenta a la otra: se
+      // descartan al iniciar una sesión o si cambia el rol. Al cerrarla no,
+      // porque las pantallas siguen montadas y se pedirían sin sesión. La
+      // renovación del token no cuenta: es la misma sesión.
+      if (next.isAuthenticated && previous?.role != next.role) {
+        ref.invalidate(specialtiesProvider);
+        ref.invalidate(clinicsProvider);
+      }
       // El registro de dispositivos (contrato #33) es solo del socio.
       if (becameAuthenticated && next.role == UserRole.socio) {
         unawaited(_onAuthenticated());
