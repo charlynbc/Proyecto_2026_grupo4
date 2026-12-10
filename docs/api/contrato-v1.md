@@ -193,15 +193,45 @@ Los nombres de operación, DTO y parámetro de esta tabla son los del Diseño. E
 | 34 | `GET /api/estadisticas/especialidades` | `EstadisticaService.calcularPorEspecialidad(filtro)` | `FiltroEstadisticaDTO`, `EstadisticaEspecialidadDTO` | S20 | 39 |
 | 35 | `GET /api/estadisticas/turnos` | `EstadisticaService.calcularPorTurno(filtro)` | `FiltroEstadisticaDTO`, `EstadisticaTurnoDTO` | S21 | 40 |
 | 36 | `GET /api/estadisticas/consultas` | `EstadisticaService.calcularConsultas(filtro)` | `FiltroEstadisticaDTO`, `EstadisticaConsultaDTO` | S22 | 41 |
+| 37 | `GET /api/socios/me/pases/disponibles` | - | `PaseDTO` | - | 09 |
 | 38 | `POST /api/medico/consultas/{id}/cancelar` | `CancelacionService.cancelarPorMedico(medicoId, consultaId, motivo)` (S25) | `CancelacionMedicoDTO`, `CancelacionDTO` | S25 | 27 |
 | 39 | `POST /api/medico/turnos/{id}/cancelar` | ídem con alcance de turno completo (S25) | `CancelacionMedicoDTO`, `CancelacionTurnoDTO` | S25 | 27 |
 | 40 | `GET /api/medico/pacientes/{socioId}/historia-clinica` | lectura de la historia del paciente con consulta habilitante (sin operación propia en 2.1 a 2.7) | `HistoriaDTO`, `AtencionDTO` | - | 22 |
 | 41 | `GET /api/medico/atenciones` | consulta de las atenciones registradas por el médico (sin operación propia en 2.1 a 2.7) | `AtencionMedicaDTO` | - | 25 |
 | 42 | `GET /api/medico/atenciones/{idAtencion}` | detalle de una atención propia | `AtencionMedicaDTO` | - | 25 |
 | 43 | `GET /api/medico/pases` | consulta de los pases emitidos por el médico (sin operación propia en 2.1 a 2.7) | `PaseEmitidoDTO` | - | 26 |
+| 44 | `POST /api/funcionario/consultas/{id}/cancelar` | `CancelacionService.cancelarPorFuncionario(funcionarioId, consultaId, motivo)` | `CancelacionFuncionarioRequest` | S24 | 19 |
+| 45 | `POST /api/auth/cambiar-contrasena` | - | - | - | 04 |
+| 46 | `GET /api/cuentas/me` | - | - | - | 06 |
+| 47 | `PATCH /api/cuentas/me` | - | - | - | 06 |
+| 48 | `POST /api/auth/recuperacion/solicitar` | - | - | - | 05 |
+| 49 | `POST /api/auth/recuperacion/completar` | - | - | - | 05 |
+| 50 | `POST /api/auth/cambio-correo/confirmar` | - | - | - | 06 |
+| 51 | `PATCH /api/turnos-semanales/{id}` | - | `TurnoSemanalDTO` | - | 20 |
+| 52 | `POST /api/especialidades/importaciones/previsualizar` | - | `PrevisualizacionDTO` | - | 30 |
+| 53 | `POST /api/especialidades/importaciones/confirmar` | - | `ResultadoImportacionDTO` | - | 30 |
+| 54 | `POST /api/usuarios/importaciones/previsualizar` | - | `PrevisualizacionDTO` | - | 32 |
+| 55 | `POST /api/usuarios/importaciones/confirmar` | - | `ResultadoImportacionDTO` | - | 32 |
+| 56 | `POST /api/consultorios/importaciones/previsualizar` | - | `PrevisualizacionDTO` | - | 34 |
+| 57 | `POST /api/consultorios/importaciones/confirmar` | - | `ResultadoImportacionDTO` | - | 34 |
+| 58 | `PATCH /api/usuarios/{id}` | - | - | - | 38 |
+| 59 | `PATCH /api/especialidades/{id}` | - | - | - | 38 |
+| 60 | `PATCH /api/consultorios/{id}` | - | - | - | 38 |
+| 61 | `POST /api/usuarios/{id}/inactivar` | - | `EstadoCuentaResponse` | - | 45 |
+| 62 | `POST /api/usuarios/{id}/reactivar` | - | `EstadoCuentaResponse` | - | 45 |
 | 63 | `POST /api/auth/primer-ingreso/validar` | validación anticipada sin consumo; devuelve los datos de contacto guardados para precargar el formulario (extensión de RF-02) | `ValidarEnlaceRequest`, `DatosContactoEnlaceResponse` | S02 | 02 |
 | 64 | `POST /api/auth/recuperacion/validar` | validación anticipada sin consumo (extensión de RF-05) | `ValidarEnlaceRequest` | - | 05 |
+| 65 | `POST /api/anuncios` | - | - | - | 28 |
+| 66 | `GET /api/anuncios` | - | - | - | 07 |
+| 67 | `GET /api/anuncios/{id}` | - | - | - | 07 |
+| 68 | `GET /api/usuarios/{id}` | - | - | - | 38 |
+| 69 | `GET /api/estadisticas/inasistencias` | - | - | - | 42 |
+| 70 | `GET /api/estadisticas/pases` | - | - | - | 43 |
+| 71 | `GET /api/estadisticas/franjas` | - | - | - | 44 |
+| 72 | `POST /api/turnos-semanales/{id}/consultorio/vista-previa` | - | - | - | 20 |
 | 73 | `POST /api/dispositivos/baja` | baja del destino push antes de cerrar sesión (sin operación en 2.1 a 2.7) | - | - | RNF-23 |
+
+Un "-" en Operación del Diseño o en Secuencia indica que el Documento de Diseño no define una operación o un diagrama para ese endpoint.
 
 La numeración `#1` a `#36` es la de `docs/api/endpoints-usados.md`; los números posteriores al #36 se reflejan en ambos documentos (el #37 es pases disponibles; el #44 es cancelación por funcionario).
 
@@ -982,7 +1012,7 @@ El `socioId` sale del token. Toda la validación y la inserción ocurren en una 
 | 409 | `LIMITE_TOTAL` | Ya tiene 3 consultas activas (misma definición de «activa»). || 409 | `SUPERPOSICION_CONSULTA` | Se solapa en el tiempo con otra consulta agendada del socio. |
 | 409 | `PASE_NO_VALIDO` | La especialidad requiere pase y no hay uno utilizable: no existe, es de otro socio o de otra especialidad, ya se usó (también si lo usó una reserva simultánea) o vence antes de la fecha de la consulta. |
 
-Preguntas relacionadas: P-07, P-08.
+Preguntas relacionadas: P-07, P-08 (resuelta por el endpoint de pases disponibles, sección 3.5).
 
 <a id="e18"></a>
 #### #18 · `GET /api/consultas`
@@ -1151,6 +1181,45 @@ Los filtros se combinan con AND. **Decisión sobre paginación:** RF-12 no la ex
 **Respuesta 200**: un `HistoriaClinicaDTO` con la misma forma que cada elemento de #21 (`idAtencion`, `fechaAtencion`, `medicoId`, `medicoNombre`, `medicoApellido`, `especialidad`, `afeccion`, `tratamiento`, `observaciones`, `pases[]`). `pases` son los emitidos en esa atención con su vigencia original (`venceEl`); no incluyen una `situacion`. `pases[].id` es el que el socio envía como `paseId` en #17. Orden de los pases: `venceEl` descendente.
 
 **Errores:** `404 HISTORIA_NO_ENCONTRADA` si la atención no existe **o** es de otra persona (mismo mensaje y mismo status, para no revelar su existencia); `400 VALIDACION` si el id no es numérico; `401`; `403` rol distinto de SOCIO.
+
+<a id="e37"></a>
+#### #37 · `GET /api/socios/me/pases/disponibles`
+
+- **Roles:** SOCIO (solo los propios).
+- **RF:** RF-09. **Clase:** `PaseController` → `PaseService` → `PaseRepository`. **Estado:** IMPLEMENTADA EN BACKEND.
+
+Sin parámetros ni cuerpo. El servidor toma la identidad del socio del `sub` del JWT; un `socioId` enviado por el cliente no se usa.
+
+Devuelve los pases del socio que cumplen las dos condiciones: no vencieron (`venceEl` es hoy o una fecha posterior, con el "hoy" de `America/Montevideo`) y ninguna consulta no cancelada los está usando. Orden fijo: `venceEl` ascendente y, ante empate, `id` ascendente. La lista no está paginada.
+
+**Respuesta 200** (`List<PaseDTO>`; vacía `[]` si no hay pases disponibles)
+
+```json
+[
+  {
+    "id": 77,
+    "especialidadDestino": { "id": 3, "nombre": "Cardiología", "requierePase": true },
+    "emitidoEn": "2026-10-20T14:30:00Z",
+    "venceEl": "2026-11-19"
+  }
+]
+```
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `id` | entero | Identificador del pase. |
+| `especialidadDestino` | objeto | `id`, `nombre` y `requierePase` de la especialidad para la que vale el pase. |
+| `emitidoEn` | instante ISO 8601 con desfase | Sale en UTC, con el sufijo `Z`. |
+| `venceEl` | fecha `aaaa-mm-dd` | Último día en que el pase está vigente. |
+
+**Errores**
+
+| Status | `code` | Cuándo |
+|---|---|---|
+| 401 | `NO_AUTENTICADO` | Pedido sin token. |
+| 401 | `TOKEN_INVALIDO` | El identificador del token no es un entero positivo. |
+| 401 | sin cuerpo | El servidor rechaza el token: está vencido, o la cuenta ya no está habilitada, no completó el primer ingreso o cambió de rol. La respuesta trae la cabecera `WWW-Authenticate`. |
+| 403 | `ACCESO_DENEGADO` | El rol no es SOCIO. |
 
 ### 3.6 Funcionario: suspensión, rehabilitación, llegada y agendas
 
@@ -2919,13 +2988,14 @@ Al publicar, el servidor genera además la miniatura de cada imagen y la guarda 
 | 34 | `GET /api/estadisticas/especialidades` | | | | | ✔ |
 | 35 | `GET /api/estadisticas/turnos` | | | | | ✔ |
 | 36 | `GET /api/estadisticas/consultas` | | | | | ✔ |
-| 44 | `POST /api/funcionario/consultas/{id}/cancelar` | | | ✔ | | |
+| 37 | `GET /api/socios/me/pases/disponibles` | | ✔ | | | |
 | 38 | `POST /api/medico/consultas/{id}/cancelar` | | | | ✔ | |
 | 39 | `POST /api/medico/turnos/{id}/cancelar` | | | | ✔ | |
 | 40 | `GET /api/medico/pacientes/{socioId}/historia-clinica` | | | | ✔ | |
 | 41 | `GET /api/medico/atenciones` | | | | ✔ | |
 | 42 | `GET /api/medico/atenciones/{idAtencion}` | | | | ✔ | |
 | 43 | `GET /api/medico/pases` | | | | ✔ | |
+| 44 | `POST /api/funcionario/consultas/{id}/cancelar` | | | ✔ | | |
 | 45 | `POST /api/auth/cambiar-contrasena` | | ✔ | ✔ | ✔ | ✔ |
 | 46 | `GET /api/cuentas/me` | | ✔ | ✔ | ✔ | ✔ |
 | 47 | `PATCH /api/cuentas/me` | | ✔ | ✔ | ✔ | ✔ |
@@ -2953,6 +3023,7 @@ Al publicar, el servidor genera además la miniatura de cada imagen y la guarda 
 | 69 | `GET /api/estadisticas/inasistencias` | | | | | ✔ |
 | 70 | `GET /api/estadisticas/pases` | | | | | ✔ |
 | 71 | `GET /api/estadisticas/franjas` | | | | | ✔ |
+| 72 | `POST /api/turnos-semanales/{id}/consultorio/vista-previa` | | | ✔ | | |
 | 73 | `POST /api/dispositivos/baja` | | ✔ | | | |
 
 Además del rol, el servidor aplica la **propiedad del recurso**: el socio solo ve lo propio (#17 a #22, #32, #33, #73) y el médico solo lo propio (#29 a #31, #38 a #43). Y el **conflicto de interés** de 3.1.5 (#26, #27, #31, #38, #39, #40). En #45, #46 y #47 la cuenta operada es siempre la del token.
@@ -3162,7 +3233,7 @@ Las cuatro pantallas con contenido tienen una barra inferior con "Agendar", "Mis
 
 - **Se ve:** "← Confirmar consulta". "Resumen de la consulta": Especialidad, Médico, Fecha, "Hora del número" (09:20 – 09:40), Número (4) y Consultorio ("12 · Piso 2"). Recuadro "Pase": "Esta especialidad requiere pase. Se usará el pase a Cardiología, vigente hasta 12/12/2026. Se consume al confirmar." Recuadro "Tus consultas activas": "En total: 1 de 3. En Cardiología: 0 de 1." Error de ejemplo: "Otro socio agendó este número antes. Elija otro número disponible." Botones "Confirmar" y "Volver".
 - **Endpoints:** el resumen sale del `NumeroDisponibleDTO` elegido en #16. "Confirmar" → #17 con `numeroId` y `paseId`; los errores del recuadro son `409 NUMERO_NO_DISPONIBLE` y los demás de #17 (`LIMITE_TOTAL`, `LIMITE_ESPECIALIDAD`, `PASE_NO_VALIDO`, etc.).
-- **Brechas:** el recuadro "Pase" necesita conocer, antes de confirmar, qué pase usará el socio y hasta cuándo vale (P-08 y P-29). El recuadro "Tus consultas activas" necesita el conteo y los límites 3 y 1, que son parámetros del servidor y no vienen en ningún endpoint (P-29).
+- **Brechas:** el recuadro "Pase" necesita conocer, antes de confirmar, qué pase usará el socio y hasta cuándo vale (P-08, resuelta por el endpoint de pases disponibles, sección 3.5, y P-29). El recuadro "Tus consultas activas" necesita el conteo y los límites 3 y 1, que son parámetros del servidor y no vienen en ningún endpoint (P-29).
 
 #### 6.2.4 Consultar histórico de agendas (imagen 9) · RF-11
 
@@ -3192,7 +3263,7 @@ Las cuatro pantallas con contenido tienen una barra inferior con "Agendar", "Mis
 | 6.1.10 Estadísticas | 39, 40, 41 | #34, #35, #36 |
 | 6.2.1 Iniciar sesión y primer ingreso (móvil) | 01, 02 | #1, #2, #3, #4, #5, #33, #73 |
 | 6.2.2 Consultar disponibilidad | 08 | #16, #6, #10 |
-| 6.2.3 Agendar consulta (confirmar) | 09 | #17 (y #22 para el pase, P-08) |
+| 6.2.3 Agendar consulta (confirmar) | 09 | #17 (y #37 para el pase, P-08 resuelta por el endpoint de pases disponibles, sección 3.5) |
 | 6.2.4 Mis consultas | 11 | #18, #6, #10 (#19 y #20 sin pantalla dibujada) |
 | 6.2.5 Mi historia clínica | 12 | #21, #22, #6, #10 |
 | Sin pantalla en los mockups | RNF-23 | #32, #33, #73 (el dispositivo se registra al iniciar sesión un socio en Android y se da de baja antes de cerrar sesión) |
@@ -3218,6 +3289,7 @@ Las rutas que propone este contrato se detallan en la sección 3. Decisiones sob
 
 12. **P-14 resuelta (RNF-23, #32, #33 y #73):** la lista de avisos del socio no tiene estado leído/no leído en esta versión: muestra todo, y marcar como leído queda como mejora futura (necesita una columna nueva en `notificacion`). Los recordatorios con `programada_para` en el futuro no se listan; aparecen cuando llega su hora. Los avisos no tienen límite de retención en esta versión. El token push se da de baja al cerrar sesión (el cliente llama a #73 antes de #3, que no conoce el dispositivo); si otro socio inicia sesión en el mismo dispositivo, #33 reasigna el token al socio nuevo; el push web no existe (RNF-23 lo limita a Android).
 13. **P-23 resuelta (RNF-23, #32):** el cliente consulta la lista de avisos al abrir la pantalla y al volver a verla, como el resto de los listados; no hay consulta periódica. En Android, el push avisa cuando la aplicación no está a la vista. Las consultas cada 15 s de #28 y #30 (arquitectura 8.5) no cambian.
+14. **P-08 resuelta (RF-09):** `GET /api/socios/me/pases/disponibles` (sección 3.5) lista los pases disponibles del socio, que así los conoce antes de agendar.
 
 ### 7.2 Contradicciones entre documentos
 
@@ -3258,7 +3330,6 @@ Todo lo que los requerimientos, los casos de uso y el Diseño no resuelven. **No
 | P-05 | ¿El backend puede distinguir en el mensaje de #5 una cuenta inactivada de un enlace vencido? Hoy van con el mismo código, y el aviso "pedí uno nuevo" no ayuda a una cuenta inactivada. | #5 | muestra el mensaje único. |
 | P-06 | Después de #5, ¿el cliente debe quedar con sesión iniciada o volver al login? CU 3.1.2 paso 12 dice "invita a iniciar sesión". | #5 | vuelve al login. |
 | P-07 | Si la especialidad requiere pase y el pedido de #17 no trae `paseId`: ¿el servidor busca el pase usable del socio (RF-09: "el sistema verifica que el socio tenga un pase") o rechaza? | #17 | siempre envía `paseId` cuando conoce el pase. |
-| P-08 | ¿Cómo conoce el socio sus pases disponibles **antes** de agendar? No hay endpoint que los liste; solo aparecen dentro de una atención (#22). RF-24 impide tener dos disponibles para la misma especialidad. | #16, #17, #22 | los saca de #22 y ofrece el pase `DISPONIBLE` de la especialidad. |
 | P-09 | RF-10 y RF-19 fijan reglas de cancelación (2 horas, sin llegada) con parámetros del servidor. ¿El `ConsultaDTO` debe indicar si la consulta puede cancelarse (por ejemplo un booleano), o el cliente intenta y reacciona al `409`? | #18, #19, #20 | ofrece cancelar solo las `AGENDADA` y reacciona a los `409`. |
 | P-10 | Status para un recurso de otra persona (consulta, atención, turno): `404` o `403` (contradicción C2). | #19, #20, #22, #30, #31 | trata ambos como "no disponible" con el mismo mensaje. |
 | P-11 | Paginación: `HistoriaDTO` (#21) no declara `Page<>`; la disponibilidad (#16) y las consultas de hoy son `List<>` sin tope. ¿Se pagina #16 y #21? ¿Cuál es el máximo de resultados de #16 (30 días × todos los médicos)? | #16, #21, #26 | asume los listados tal como figuran arriba. |
@@ -3276,7 +3347,7 @@ Todo lo que los requerimientos, los casos de uso y el Diseño no resuelven. **No
 | P-25 | Los mockups escriben "Dra. Apellido" y "Dr. Apellido" para los médicos (6.1.2, 6.1.4, 6.1.5, 6.1.6, 6.2.2 a 6.2.5). El modelo de datos no tiene ningún dato que indique el tratamiento (Persona solo tiene nombre, apellido y fecha de nacimiento). | #10, #16, #18, #21, #28, #29, #30 | muestra "nombre apellido" sin título. |
 | P-26 | Suspender y rehabilitar (6.1.4): la pantalla permite marcar filas de médicos y especialidades distintos, con los filtros en "Todos" y fechas vacías, y no tiene "seleccionar todos". `FiltroFechasDTO` (`medicoId`, `especialidadId`, `fechaDesde`, `fechaHasta`, los cuatro obligatorios en #24 y #25; #23 ya no lleva filtro) supone una sola combinación. ¿El filtro es opcional, o el cliente debe agrupar la selección y hacer un pedido por médico y especialidad? Complementa P-12. | #23, #24, #25 | exige que la selección sea de un solo médico y una sola especialidad, y envía como rango el menor y el mayor `fecha` seleccionados. |
 | P-27 | Registrar atención (6.1.7): la pantalla muestra "vence 11/01/2027" **antes de guardar** el pase, y el contrato solo envía `vigenciaDias`. ¿Desde cuándo cuenta la vigencia y el día de emisión entra o no? Además, la regla "no se puede emitir un pase si el socio ya tiene uno vigente o una consulta agendada en esa especialidad" no se puede comprobar antes de guardar: no hay endpoint para eso, y el `409 PASE_DUPLICADO` llega al finalizar. | #31 | calcula el vencimiento como hoy más `vigenciaDias` solo para mostrarlo, y deja la validación al servidor. |
-| P-29 | Confirmar consulta (6.2.3): "En total: 1 de 3. En Cardiología: 0 de 1." necesita el conteo de consultas activas y los **límites** (3 y 1), que son parámetros del servidor (3.1.3) y no viajan en ningún endpoint. "Se usará el pase a Cardiología, vigente hasta 12/12/2026" necesita el pase y su vencimiento antes de confirmar (ver P-07 y P-08). | #17, #18, #22 | cuenta las consultas `AGENDADA` de #18 cuyo día no terminó, no muestra los límites y no muestra el recuadro de pase si no conoce uno. |
+| P-29 | Confirmar consulta (6.2.3): "En total: 1 de 3. En Cardiología: 0 de 1." necesita el conteo de consultas activas y los **límites** (3 y 1), que son parámetros del servidor (3.1.3) y no viajan en ningún endpoint. "Se usará el pase a Cardiología, vigente hasta 12/12/2026" necesita el pase y su vencimiento antes de confirmar (ver P-07 y P-08, esta última resuelta por el endpoint de pases disponibles, sección 3.5). | #17, #18, #22 | cuenta las consultas `AGENDADA` de #18 cuyo día no terminó, no muestra los límites y no muestra el recuadro de pase si no conoce uno. |
 | P-30 | Mis consultas (6.2.4) tiene: búsqueda libre "especialidad o médico"; el chip "Canceladas", que agrupa `CANCELADA_SOCIO` y `CANCELADA_INSTITUCION`; chips para `AGENDADA`, `ATENDIDA` y `NO_ASISTIO` pero ninguno para `NO_ATENDIDA` ni `NO_SE_PRESENTO`; y tarjetas canceladas sin consultorio ni número. #18 solo admite un estado exacto, ids de especialidad y médico y devuelve siempre consultorio y número. ¿Se agrega búsqueda por texto y un filtro de varios estados? ¿La tarjeta cancelada oculta consultorio y número a propósito? Tampoco se dibuja cómo se cancela una consulta (RF-10). | #18, #20 | pide cada estado por separado y junta las dos canceladas en el cliente; filtra por texto en el cliente sobre la página recibida; ofrece cancelar solo desde la tarjeta de una `AGENDADA`. |
 | P-31 | Historia clínica (6.2.5): la tarjeta se despliega en la lista con afección, tratamiento, observaciones y pases. #21 no trae el contenido clínico, así que desplegar una tarjeta es un pedido a #22 y la lista de N atenciones puede hacer N pedidos. ¿La lista debe traer el contenido? ¿Qué se muestra si `tratamiento` u `observaciones` vienen vacíos? | #21, #22 | pide #22 al desplegar cada tarjeta, una vez, y oculta la sección vacía. |
 | P-32 | Cosas del contrato que ninguna pantalla dibuja: #14 (configuración semanal, sin acceso desde 6.1.4); #19 (detalle de consulta, las tarjetas de 6.2.4 ya traen todo); #20 (sin botón de cancelar); #32, #33 y #73 (sin pantalla de notificaciones ni de permiso de push); paginación de #12, #15, #18, #21 y #28 (ningún mockup tiene paginador); `orden` y `sentido` de #12 y #28; `cantidadPases` de #21; `cantidadReservados` de #29. Y a la inversa, hay un círculo sin rótulo arriba a la derecha de las pantallas móviles: ¿es perfil, notificaciones, otro? | #12, #14, #15, #18 a #21, #28, #29, #32, #33, #73 | usa los parámetros por defecto, sin controles de paginación ni de orden, hasta que se definan las pantallas. |
