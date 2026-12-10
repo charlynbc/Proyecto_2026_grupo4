@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 final DateFormat _uiDate = DateFormat('dd/MM/yyyy');
 final RegExp _uiDatePattern = RegExp(r'^(\d{2})/(\d{2})/(\d{4})$');
 
-/// Una clave de día en UTC como `dd/mm/aaaa` (RNF-21).
+/// Una clave de día en UTC como `dd/mm/aaaa` (RNF-20).
 String formatUiDate(DateTime date) => _uiDate.format(date);
 
 /// Si [text] tiene exactamente la forma `dd/mm/aaaa`, exista o no esa fecha.

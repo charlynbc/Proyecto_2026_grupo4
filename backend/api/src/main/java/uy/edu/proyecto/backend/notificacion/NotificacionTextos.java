@@ -28,12 +28,12 @@ public final class NotificacionTextos {
     private NotificacionTextos() {
     }
 
-    /** La unica forma de escribir una fecha en un aviso: dd/mm/aaaa (RNF-16). */
+    /** La unica forma de escribir una fecha en un aviso: dd/mm/aaaa (RNF-20). */
     public static String fecha(LocalDate fecha) {
         return FECHA.format(fecha);
     }
 
-    /** La unica forma de escribir una hora en un aviso: HH:mm de 24 h (RNF-16). */
+    /** La unica forma de escribir una hora en un aviso: HH:mm de 24 h (RNF-20). */
     public static String hora(LocalTime hora) {
         return HORA.format(hora);
     }

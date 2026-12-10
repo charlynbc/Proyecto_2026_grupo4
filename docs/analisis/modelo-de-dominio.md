@@ -129,7 +129,7 @@ Las restricciones siguientes complementan las multiplicidades del diagrama. Se e
 
 **R-MD-14**. No se presentó a la consulta solo puede registrarse en las condiciones del RF-23 y es definitivo. No asistió y No atendida se muestran para consultas que continuaron Agendadas hasta terminar el día, según exista o no <u>Aviso de llegada</u> (RF-11 y RF-23).
 
-**R-MD-15**. Las <u>Consultas</u>, incluidas las canceladas, y las <u>Atenciones</u> registradas se conservan para su consulta posterior. Los datos de quién actuó y cuándo se registran en las acciones expresamente previstas, sin exigir versiones anteriores de todas las correcciones ni un historial general de modificaciones (RNF-14 y RNF-15).
+**R-MD-15**. Las <u>Consultas</u>, incluidas las canceladas, y las <u>Atenciones</u> registradas se conservan para su consulta posterior. Los datos de quién actuó y cuándo se registran en las acciones expresamente previstas, sin exigir versiones anteriores de todas las correcciones ni un historial general de modificaciones (RNF-14).
 
 #  
 
@@ -160,5 +160,5 @@ Tabla 2. Trazabilidad principal del modelo.
 | **Aviso de llegada**                              | RF-16; sección 3.1.2                         | CU 3.3.4                                                 |
 | **Atención e historia clínica**                   | RF-12, RF-22, RF-23 y RF-25                  | CU 3.2.4 y 3.4.2                                         |
 | **Pase**                                          | RF-09, RF-24, RF-26                          | CU 3.2.2 y 3.4.3                                         |
-| **Anuncio y Notificación**                        | RF-07, RF-28; RNF-24                         | CU 3.2.2 y 3.3.2 (notificaciones de agenda y suspensión) |
-| **Estados y conservación**                        | RF-11, RF-14, RF-15, RF-23; RNF-14 y RNF-15  | CU 3.2.3, 3.3.2, 3.3.3 y 3.4.2                           |
+| **Anuncio y Notificación**                        | RF-07, RF-28; RNF-23                         | CU 3.2.2 y 3.3.2 (notificaciones de agenda y suspensión) |
+| **Estados y conservación**                        | RF-11, RF-14, RF-15, RF-23; RNF-14           | CU 3.2.3, 3.3.2, 3.3.3 y 3.4.2                           |
