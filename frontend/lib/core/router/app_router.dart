@@ -90,18 +90,55 @@ const String kEmailChangePath = '/cambio-correo';
 const String kDoctorShiftsPath = '/medico/turnos';
 const String kArrivalPath = '/funcionario/llegada';
 
+/// Parámetro de la pantalla de carga con la dirección pedida mientras se
+/// verifica la sesión (F5 o una dirección pegada en la web).
+const String kDestinationParam = 'destino';
+
+/// Largo máximo de un destino; uno más largo se descarta.
+const int kMaxDestinationLength = 2000;
+
+/// [location] si es un destino aceptable: una dirección de la app que empieza
+/// con una sola `/`, sin esquema, espacios ni caracteres de control, que no
+/// es la raíz ni otra dirección de la carga, y de hasta
+/// [kMaxDestinationLength] caracteres. Si no, `null`.
+String? _validDestination(String? location) {
+  if (location == null ||
+      location.length < 2 ||
+      location.length > kMaxDestinationLength ||
+      !location.startsWith('/')) {
+    return null;
+  }
+  final second = location[1];
+  if (second == '/' || second == r'\' || second == '?') return null;
+  if (location.contains('://')) return null;
+  if (RegExp(r'[\s\x00-\x1F\x7F]').hasMatch(location)) return null;
+  return location;
+}
+
+/// La dirección completa de [uri], con su query: lo que se guarda como
+/// destino.
+String _locationOf(Uri uri) =>
+    uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path;
+
 /// A dónde redirigir según la sesión y la ruta pedida, o `null` si se puede
 /// entrar. Es el guard del router: solo comodidad de navegación, la
 /// autorización real es del servidor.
 ///
 /// - Verificando la sesión: todo va a la pantalla de carga, salvo el
 ///   primer ingreso y la recuperación de contraseña, para no perder el
-///   `token` del enlace del correo.
+///   `token` del enlace del correo. La dirección pedida queda en
+///   `/?destino=...` para volver a ella al terminar.
 /// - Sin sesión: solo `/login`, el primer ingreso y la recuperación; todo lo
-///   demás va a login.
+///   demás va a login. Desde la carga, si el destino era `/login`, se vuelve
+///   a él con su query (el acceso de empleados).
 /// - Con sesión: las pantallas de acceso y la raíz van a la home del rol, y
 ///   las rutas de otro rol también. Solo el administrador puede crear una
 ///   novedad; los demás vuelven al listado si abren la ruta en su Cartelera.
+///   Desde la carga se va al destino, si es válido, después de pasarlo por
+///   este mismo guardián: no abre nada que el rol no pueda ver.
+/// - El destino solo se guarda al arrancar, que es lo único que verifica la
+///   sesión. Cerrar sesión o que se venza no lo guarda: la cuenta que entra
+///   después no hereda la pantalla de otra.
 /// - El enlace de cambio de correo se abre con o sin sesión y también
 ///   mientras se verifica: quien lo abre desde el correo puede tener la
 ///   sesión iniciada. Sin token no tiene nada que mostrar y va a la raíz.
@@ -109,12 +146,25 @@ String? redirectFor(SessionState session, Uri uri) {
   final path = uri.path;
   final hasToken = (uri.queryParameters['token'] ?? '').isNotEmpty;
   if (path == kEmailChangePath) return hasToken ? null : '/';
+  final destination = path == '/'
+      ? _validDestination(uri.queryParameters[kDestinationParam])
+      : null;
   switch (session.status) {
     case SessionStatus.checking:
-      return path == '/' || _isFirstLoginPath(path) || _isRecoveryPath(path)
-          ? null
-          : '/';
+      if (path == '/' || _isFirstLoginPath(path) || _isRecoveryPath(path)) {
+        return null;
+      }
+      final requested = _validDestination(_locationOf(uri));
+      return requested == null
+          ? '/'
+          : Uri(
+              path: '/',
+              queryParameters: {kDestinationParam: requested},
+            ).toString();
     case SessionStatus.unauthenticated:
+      if (destination != null && Uri.parse(destination).path == kLoginPath) {
+        return destination;
+      }
       if (path == kFirstLoginPath && !hasToken) return kFirstLoginRequestPath;
       if (path == kRecoveryPath && !hasToken) return kRecoveryRequestPath;
       return path == kLoginPath ||
@@ -124,6 +174,9 @@ String? redirectFor(SessionState session, Uri uri) {
           : kLoginPath;
     case SessionStatus.authenticated:
       final role = session.role!;
+      if (destination != null) {
+        return redirectFor(session, Uri.parse(destination)) ?? destination;
+      }
       if (path == '/' ||
           path == kLoginPath ||
           _isFirstLoginPath(path) ||

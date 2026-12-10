@@ -269,8 +269,11 @@ void main() {
 
     test('verificando la sesión conserva el enlace de primer ingreso', () {
       expect(redirectFor(checking, Uri.parse('/primer-ingreso?token=x')), null);
-      expect(redirectFor(checking, Uri.parse('/login')), '/');
-      expect(redirectFor(checking, Uri.parse('/socio/consultas')), '/');
+      expect(redirectFor(checking, Uri.parse('/login')), '/?destino=%2Flogin');
+      expect(
+        redirectFor(checking, Uri.parse('/socio/consultas')),
+        '/?destino=%2Fsocio%2Fconsultas',
+      );
     });
 
     test('sin sesión solo se entra a login y primer ingreso', () {
@@ -383,7 +386,7 @@ void main() {
         redirectFor(anonymous, Uri.parse('/primer-ingreso')),
         '/primer-ingreso/solicitar',
       );
-      expect(redirectFor(checking, Uri.parse('/login')), '/');
+      expect(redirectFor(checking, Uri.parse('/login')), '/?destino=%2Flogin');
     });
   });
 
@@ -436,7 +439,7 @@ void main() {
         '/recuperacion/solicitar',
       );
       expect(redirectFor(anonymous, Uri.parse('/login')), null);
-      expect(redirectFor(checking, Uri.parse('/login')), '/');
+      expect(redirectFor(checking, Uri.parse('/login')), '/?destino=%2Flogin');
     });
   });
 
@@ -1143,10 +1146,10 @@ void main() {
       expect(redirectFor(const SessionState(), uri), '/login');
     });
 
-    test('mientras se verifica la sesión va a la raíz', () {
+    test('mientras se verifica la sesión va a la raíz con el destino', () {
       expect(
         redirectFor(const SessionState(status: SessionStatus.checking), uri),
-        '/',
+        '/?destino=%2Fcuenta',
       );
     });
 
