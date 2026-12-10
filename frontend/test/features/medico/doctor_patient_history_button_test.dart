@@ -87,8 +87,11 @@ Future<void> _pump(WidgetTester tester, _ScriptedRepository repository) async {
       ),
       GoRoute(
         path: kDoctorPatientHistoryPath,
-        builder: (_, state) =>
-            Scaffold(body: Center(child: Text('Historia: ${state.uri}'))),
+        builder: (_, state) => Scaffold(
+          body: Center(
+            child: Text('Historia: ${state.uri} con ${state.extra}'),
+          ),
+        ),
       ),
     ],
   );
@@ -180,9 +183,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text(
-        'Historia: /medico/pacientes/101/historia?paciente=Ana%20P%C3%A9rez',
-      ),
+      find.text('Historia: /medico/pacientes/101/historia con Ana Pérez'),
       findsOneWidget,
     );
     expect(find.textContaining('Resultado:'), findsNothing);

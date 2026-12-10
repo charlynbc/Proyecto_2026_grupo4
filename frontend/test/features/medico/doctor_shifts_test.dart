@@ -167,8 +167,11 @@ Future<void> _pump(
       ),
       GoRoute(
         path: kDoctorResultPath,
-        builder: (_, state) =>
-            Scaffold(body: Center(child: Text('Resultado: ${state.uri}'))),
+        builder: (_, state) => Scaffold(
+          body: Center(
+            child: Text('Resultado: ${state.uri} con ${state.extra}'),
+          ),
+        ),
       ),
     ],
   );
@@ -412,7 +415,7 @@ void main() {
     testWidgets('navega al resultado cuando está agendada y avisó llegada', (
       tester,
     ) async {
-      final routeResult = doctorResultLocation(101, patientName: 'Ana Pérez');
+      const routeResult = '/medico/consultas/101/resultado con Ana Pérez';
 
       final repository = _ScriptedRepository()
         ..numbers = [

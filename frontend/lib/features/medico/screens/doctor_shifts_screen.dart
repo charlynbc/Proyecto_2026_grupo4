@@ -274,12 +274,10 @@ class _NumberTile extends StatelessWidget {
         enabled: _canOpenResult,
         onTap: _canOpenResult
             ? () => context.push(
-                doctorResultLocation(
-                  item.appointmentId!,
-                  patientName: patient == null
-                      ? null
-                      : '${patient.name} ${patient.lastName}',
-                ),
+                doctorResultLocation(item.appointmentId!),
+                extra: patient == null
+                    ? null
+                    : '${patient.name} ${patient.lastName}',
               )
             : null,
         leading: CircleAvatar(child: Text('${item.number}')),
