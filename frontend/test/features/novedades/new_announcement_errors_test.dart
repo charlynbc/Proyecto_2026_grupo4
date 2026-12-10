@@ -428,4 +428,65 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  group('todos los errores a la vez y primer error a la vista', () {
+    const noTitle = 'Ingresá el título.';
+
+    testWidgets('a 320 px con texto al doble caben los tres mensajes sin '
+        'desbordes', (tester) async {
+      await _pump(tester, width: 320, scale: 2);
+
+      await _publish(tester);
+
+      for (final message in [noTitle, _contentError, _endError]) {
+        final finder = find.text(message);
+        expect(finder, findsOneWidget, reason: message);
+        await tester.ensureVisible(finder);
+        await tester.pump();
+        final rect = tester.getRect(finder);
+        expect(rect.left, greaterThanOrEqualTo(0), reason: message);
+        expect(rect.right, lessThanOrEqualTo(320), reason: message);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('con el error del título fuera de la vista, tocar Publicar lo '
+        'lleva a la vista', (tester) async {
+      await _pump(tester, width: 320, scale: 2);
+      tester.view.physicalSize = const Size(320, 480);
+      await tester.pumpAndSettle();
+      final publish = find.widgetWithText(FilledButton, 'Publicar');
+      await tester.ensureVisible(publish);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(_field('Título')).bottom,
+        lessThan(kToolbarHeight),
+        reason: 'el título quedó fuera de la vista',
+      );
+
+      await tester.tap(publish);
+      await tester.pumpAndSettle();
+
+      final rect = tester.getRect(find.text(noTitle));
+      expect(rect.top, greaterThanOrEqualTo(kToolbarHeight));
+      expect(rect.bottom, lessThanOrEqualTo(480));
+    });
+
+    testWidgets('si solo falta el contenido, tocar Publicar lleva su mensaje '
+        'a la vista', (tester) async {
+      await _pump(tester, width: 320, scale: 2);
+      tester.view.physicalSize = const Size(320, 480);
+      await tester.pumpAndSettle();
+      await tester.enterText(_field('Título'), 'Jornada de prevención');
+      await tester.enterText(_field('Visible hasta: fecha'), '30/11/2026');
+      final publish = find.widgetWithText(FilledButton, 'Publicar');
+      await tester.ensureVisible(publish);
+      await tester.tap(publish);
+      await tester.pumpAndSettle();
+
+      final rect = tester.getRect(find.text(_contentError));
+      expect(rect.top, greaterThanOrEqualTo(kToolbarHeight));
+      expect(rect.bottom, lessThanOrEqualTo(480));
+    });
+  });
 }

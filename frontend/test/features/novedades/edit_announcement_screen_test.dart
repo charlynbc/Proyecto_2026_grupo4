@@ -802,6 +802,209 @@ void main() {
     });
   });
 
+  group('todos los errores a la vez', () {
+    const noContent = 'Agregá texto o al menos una imagen.';
+    const noTitle = 'Ingresá el título.';
+
+    // La novedad 40 sin imágenes, sin texto y sin título: tres cambios.
+    Future<_Repo> openEmptied(
+      WidgetTester tester, {
+      double width = 1280,
+      double scale = 1,
+    }) async {
+      final repo = _Repo();
+      await _open(tester, repo, width: width, scale: scale);
+      for (final n in [1, 2, 3]) {
+        await _tap(tester, _remove('Imagen $n'));
+      }
+      await _enter(tester, _textField, '');
+      await _enter(tester, _titleField, '');
+      return repo;
+    }
+
+    testWidgets('con texto e imágenes vacíos y un título inválido muestra '
+        'ambos errores y no envía nada', (tester) async {
+      final repo = await openEmptied(tester);
+
+      await _tap(tester, _save);
+
+      expect(find.text(noTitle), findsOneWidget);
+      expect(find.text(noContent), findsOneWidget);
+      expect(repo.edits, isEmpty);
+    });
+
+    testWidgets('con un título inválido pero contenido válido muestra solo '
+        'el error del título', (tester) async {
+      final repo = _Repo();
+      await _open(tester, repo);
+      await _enter(tester, _titleField, '');
+
+      await _tap(tester, _save);
+
+      expect(find.text(noTitle), findsOneWidget);
+      expect(find.text(noContent), findsNothing);
+      expect(repo.edits, isEmpty);
+    });
+
+    testWidgets('escribir en el resumen no limpia el error de contenido', (
+      tester,
+    ) async {
+      await openEmptied(tester);
+      await _tap(tester, _save);
+
+      await _enter(tester, find.byKey(const Key('edit-summary')), 'Otro');
+
+      expect(find.text(noContent), findsOneWidget);
+    });
+
+    testWidgets('escribir en el título no limpia el error de contenido', (
+      tester,
+    ) async {
+      await openEmptied(tester);
+      await _tap(tester, _save);
+
+      await _enter(tester, _titleField, 'Título nuevo');
+
+      expect(find.text(noContent), findsOneWidget);
+    });
+
+    testWidgets('escribir solo espacios en el texto no limpia el error de '
+        'contenido', (tester) async {
+      await openEmptied(tester);
+      await _tap(tester, _save);
+
+      await _enter(tester, _textField, '   ');
+
+      expect(find.text(noContent), findsOneWidget);
+    });
+
+    testWidgets('escribir texto limpia el error de contenido', (tester) async {
+      await openEmptied(tester);
+      await _tap(tester, _save);
+
+      await _enter(tester, _textField, 'Texto nuevo');
+
+      expect(find.text(noContent), findsNothing);
+    });
+
+    testWidgets('agregar una imagen limpia el error de contenido', (
+      tester,
+    ) async {
+      final repo = _Repo();
+      await _open(tester, repo, picker: (_) async => [_png('nueva.png')]);
+      for (final n in [1, 2, 3]) {
+        await _tap(tester, _remove('Imagen $n'));
+      }
+      await _enter(tester, _textField, '');
+      await _tap(tester, _save);
+      expect(find.text(noContent), findsOneWidget);
+
+      await _tap(tester, find.byKey(const Key('edit-add-images')));
+
+      expect(find.text(noContent), findsNothing);
+    });
+
+    testWidgets('el error del servidor se limpia con cualquier cambio aunque '
+        'siga faltando el contenido', (tester) async {
+      final repo = _Repo()
+        ..updateError = const ApiException(
+          'Fallo del '
+          'servidor de prueba',
+        );
+      await _open(tester, repo);
+      await _enter(tester, _titleField, 'Título nuevo');
+      await _tap(tester, _save);
+      expect(find.text('Fallo del servidor de prueba'), findsOneWidget);
+
+      await _enter(tester, find.byKey(const Key('edit-summary')), 'Otro');
+
+      expect(find.text('Fallo del servidor de prueba'), findsNothing);
+    });
+
+    testWidgets('el error de la selección de imágenes no se limpia al '
+        'escribir en el título', (tester) async {
+      final repo = _Repo();
+      await _open(
+        tester,
+        repo,
+        picker: (_) async =>
+            throw const ApiException('Esa imagen no se pudo leer.'),
+      );
+      await _tap(tester, find.byKey(const Key('edit-add-images')));
+      expect(find.text('Esa imagen no se pudo leer.'), findsOneWidget);
+
+      await _enter(tester, _titleField, 'Título nuevo');
+
+      expect(find.text('Esa imagen no se pudo leer.'), findsOneWidget);
+    });
+
+    testWidgets('sin cambios Guardar sigue deshabilitado y no muestra '
+        'ningún error', (tester) async {
+      final repo = _Repo();
+      await _open(tester, repo);
+
+      expect(_saveEnabled(tester), isFalse);
+      await tester.ensureVisible(_save);
+      await tester.tap(_save, warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(find.text(noTitle), findsNothing);
+      expect(find.text(noContent), findsNothing);
+      expect(repo.edits, isEmpty);
+    });
+
+    testWidgets('con errores a la vista Guardar sigue habilitado mientras '
+        'haya cambios', (tester) async {
+      await openEmptied(tester);
+
+      await _tap(tester, _save);
+
+      expect(find.text(noContent), findsOneWidget);
+      expect(_saveEnabled(tester), isTrue);
+    });
+
+    testWidgets('a 320 px con texto al doble caben los dos mensajes sin '
+        'desbordes', (tester) async {
+      await openEmptied(tester, width: 320, scale: 2);
+
+      await _tap(tester, _save);
+
+      for (final message in [noTitle, noContent]) {
+        final finder = find.text(message);
+        await tester.ensureVisible(finder);
+        await tester.pump();
+        final rect = tester.getRect(finder);
+        expect(rect.left, greaterThanOrEqualTo(0), reason: message);
+        expect(rect.right, lessThanOrEqualTo(320), reason: message);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('con el error del título fuera de la vista, tocar Guardar lo '
+        'lleva a la vista', (tester) async {
+      final repo = _Repo();
+      await _open(tester, repo, width: 320, scale: 2);
+      tester.view.physicalSize = const Size(320, 480);
+      await tester.pumpAndSettle();
+      await _enter(tester, _titleField, '');
+      await tester.ensureVisible(_save);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(_titleField).bottom,
+        lessThan(kToolbarHeight),
+        reason: 'el título quedó fuera de la vista',
+      );
+
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+
+      final rect = tester.getRect(find.text(noTitle));
+      expect(rect.top, greaterThanOrEqualTo(kToolbarHeight));
+      expect(rect.bottom, lessThanOrEqualTo(480));
+      expect(repo.edits, isEmpty);
+    });
+  });
+
   group('320 px y texto al doble', () {
     testWidgets('el formulario con imágenes no se corta ni se desborda', (
       tester,
