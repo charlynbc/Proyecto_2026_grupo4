@@ -143,7 +143,8 @@ class NotificacionesEnvioIT extends BaseIntegracionIT {
                 eq(Map.of(
                         "tipo", "HISTORIA_ACTUALIZADA",
                         "notificacionId", String.valueOf(notificacion),
-                        "atencionId", String.valueOf(atencion))));
+                        "atencionId", String.valueOf(atencion))),
+                any());
     }
 
     @Test
@@ -191,7 +192,7 @@ class NotificacionesEnvioIT extends BaseIntegracionIT {
                 datos.put("atencionId", String.valueOf(atencion));
             }
             verify(pushSender).enviar(
-                    eq("token-a"), eq(aviso[1]), eq("Cuerpo de " + aviso[0]), eq(datos));
+                    eq("token-a"), eq(aviso[1]), eq("Cuerpo de " + aviso[0]), eq(datos), any());
         }
     }
 
@@ -241,7 +242,7 @@ class NotificacionesEnvioIT extends BaseIntegracionIT {
                 idSocio1, "token-a");
         long numero = numeroId(sembrarTurno(hoy().plusDays(3), 1), 1);
         doThrow(new IllegalStateException("firebase no inicializado"))
-                .when(pushSender).enviar(any(), any(), any(), any());
+                .when(pushSender).enviar(any(), any(), any(), any(), any());
 
         Respuesta r = agendar(tokenSocio(ciSocio1), numero);
 
@@ -283,10 +284,10 @@ class NotificacionesEnvioIT extends BaseIntegracionIT {
                         + " WHERE e.id_notificacion = ? AND d.token = 'token-c'",
                 Integer.class, notificacion));
         verify(pushSender).enviar(eq("token-a"), eq("Consulta agendada"), any(),
-                eq(Map.of("tipo", "AGENDA", "notificacionId", String.valueOf(notificacion))));
+                eq(Map.of("tipo", "AGENDA", "notificacionId", String.valueOf(notificacion))), any());
         verify(pushSender).enviar(eq("token-b"), eq("Consulta agendada"), any(),
-                eq(Map.of("tipo", "AGENDA", "notificacionId", String.valueOf(notificacion))));
-        verify(pushSender, never()).enviar(eq("token-c"), any(), any(), any());
+                eq(Map.of("tipo", "AGENDA", "notificacionId", String.valueOf(notificacion))), any());
+        verify(pushSender, never()).enviar(eq("token-c"), any(), any(), any(), any());
     }
 
     @Test
@@ -298,7 +299,7 @@ class NotificacionesEnvioIT extends BaseIntegracionIT {
         List<Map<String, Object>> filas = envios(unicaNotificacion("AGENDA"));
         assertEquals(1, filas.size());
         assertEquals("CORREO", filas.getFirst().get("canal"));
-        verify(pushSender, never()).enviar(any(), any(), any(), any());
+        verify(pushSender, never()).enviar(any(), any(), any(), any(), any());
     }
 
     @Test

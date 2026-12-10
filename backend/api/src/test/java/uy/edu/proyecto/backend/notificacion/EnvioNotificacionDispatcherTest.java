@@ -9,6 +9,8 @@ import java.time.ZoneId;
 import java.util.Map;
 import java.util.Optional;
 
+import com.google.firebase.messaging.AndroidConfig;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -41,6 +44,9 @@ class EnvioNotificacionDispatcherTest {
             Instant.parse("2026-11-03T13:00:00Z"), ZoneId.of("America/Montevideo"));
     private static final OffsetDateTime AHORA =
             OffsetDateTime.parse("2026-11-03T10:00:00-03:00");
+
+    private static final PoliticaAndroidAviso POLITICA_SIETE_DIAS = new PoliticaAndroidAviso(
+            "avisos_consultas", AndroidConfig.Priority.HIGH, 604_800_000L);
 
     @Mock
     private TurnoFechasRepository repository;
@@ -97,8 +103,7 @@ class EnvioNotificacionDispatcherTest {
     @CsvSource({
             "AGENDA,Consulta agendada",
             "CANCELACION,Consulta cancelada",
-            "SUSPENSION,Turno suspendido",
-            "RECORDATORIO,Recordatorio de consulta"
+            "SUSPENSION,Turno suspendido"
     })
     void elPushDeLosOtrosTiposLlevaSoloTipoYNotificacionId(String tipo, String titulo) {
         // Aunque el envio traiga un atencionId, fuera de HISTORIA_ACTUALIZADA no viaja.
@@ -112,7 +117,8 @@ class EnvioNotificacionDispatcherTest {
                 "token-1",
                 titulo,
                 "Contenido de prueba",
-                Map.of("tipo", tipo, "notificacionId", "701")
+                Map.of("tipo", tipo, "notificacionId", "701"),
+                POLITICA_SIETE_DIAS
         );
         verify(repository).marcarEnvio(601L, "ENVIADO");
     }
@@ -130,7 +136,8 @@ class EnvioNotificacionDispatcherTest {
                 "Historia clínica actualizada",
                 "Contenido de prueba",
                 Map.of("tipo", "HISTORIA_ACTUALIZADA", "notificacionId", "701",
-                        "atencionId", "12")
+                        "atencionId", "12"),
+                POLITICA_SIETE_DIAS
         );
         verify(repository).marcarEnvio(601L, "ENVIADO");
     }
@@ -147,7 +154,8 @@ class EnvioNotificacionDispatcherTest {
                 "token-1",
                 "Historia clínica actualizada",
                 "Contenido de prueba",
-                Map.of("tipo", "HISTORIA_ACTUALIZADA", "notificacionId", "701")
+                Map.of("tipo", "HISTORIA_ACTUALIZADA", "notificacionId", "701"),
+                POLITICA_SIETE_DIAS
         );
         verify(repository).marcarEnvio(601L, "ENVIADO");
     }
@@ -198,7 +206,7 @@ class EnvioNotificacionDispatcherTest {
         when(repository.buscarEnvio(601L))
                 .thenReturn(Optional.of(envio("AGENDA", "PUSH", "token-1")));
         doThrow(new NullPointerException("respuesta vacia"))
-                .when(pushSender).enviar(any(), any(), any(), any());
+                .when(pushSender).enviar(any(), any(), any(), any(), any());
         when(repository.marcarEnvio(601L, "FALLIDO")).thenReturn(1);
 
         dispatcher().despachar(601L);
@@ -223,7 +231,7 @@ class EnvioNotificacionDispatcherTest {
         when(repository.buscarEnvio(601L))
                 .thenReturn(Optional.of(envio("AGENDA", "PUSH", "token-1")));
         doThrow(new PushException("token vencido"))
-                .when(pushSender).enviar(any(), any(), any(), any());
+                .when(pushSender).enviar(any(), any(), any(), any(), any());
         when(repository.marcarEnvio(601L, "FALLIDO")).thenReturn(1);
 
         dispatcher().despachar(601L);
@@ -236,7 +244,7 @@ class EnvioNotificacionDispatcherTest {
         when(repository.buscarEnvio(601L))
                 .thenReturn(Optional.of(envio("AGENDA", "PUSH", "token-caido")));
         doThrow(new PushTokenNoRegistradoException("ya no esta registrado", null))
-                .when(pushSender).enviar(any(), any(), any(), any());
+                .when(pushSender).enviar(any(), any(), any(), any(), any());
         when(dispositivos.deshabilitarPorToken("token-caido")).thenReturn(1);
         when(repository.marcarEnvio(601L, "FALLIDO")).thenReturn(1);
 
@@ -252,7 +260,7 @@ class EnvioNotificacionDispatcherTest {
         when(repository.buscarEnvio(601L))
                 .thenReturn(Optional.of(envio("AGENDA", "PUSH", "token-1")));
         doThrow(new PushException("cuota excedida"))
-                .when(pushSender).enviar(any(), any(), any(), any());
+                .when(pushSender).enviar(any(), any(), any(), any(), any());
         when(repository.marcarEnvio(601L, "FALLIDO")).thenReturn(1);
 
         dispatcher().despachar(601L);
@@ -266,7 +274,7 @@ class EnvioNotificacionDispatcherTest {
         when(repository.buscarEnvio(601L))
                 .thenReturn(Optional.of(envio("AGENDA", "PUSH", "token-caido")));
         doThrow(new PushTokenNoRegistradoException("ya no esta registrado", null))
-                .when(pushSender).enviar(any(), any(), any(), any());
+                .when(pushSender).enviar(any(), any(), any(), any(), any());
         when(dispositivos.deshabilitarPorToken("token-caido"))
                 .thenThrow(new IllegalStateException("base no disponible"));
         when(repository.marcarEnvio(601L, "FALLIDO")).thenReturn(1);
@@ -316,6 +324,56 @@ class EnvioNotificacionDispatcherTest {
         assertFalse(dispatcher().despacharSiguientePendiente());
 
         verifyNoInteractions(correoSender, pushSender);
+    }
+
+    /**
+     * El push de un recordatorio vence cuando empieza la consulta (fecha y hora de
+     * Montevideo), con un minimo de 5 minutos. El reloj marca 03/11/2026 10:00.
+     */
+    @ParameterizedTest
+    @CsvSource({
+            "2026-11-04,10:00,86400000",
+            "2026-11-03,11:00,3600000",
+            "2026-11-05,10:00,172800000",
+            "2026-11-03,10:02,300000",
+            "2026-11-03,09:00,300000",
+            "2026-12-13,10:00,2419200000"
+    })
+    void elPushDelRecordatorioVenceCuandoEmpiezaLaConsulta(
+            String fecha, String hora, long ttlEsperadoMs) {
+        when(repository.buscarEnvio(601L)).thenReturn(Optional.of(
+                envioConInicio("RECORDATORIO", LocalDate.parse(fecha), LocalTime.parse(hora))));
+        when(repository.marcarEnvio(601L, "ENVIADO")).thenReturn(1);
+
+        dispatcher().despachar(601L);
+
+        verify(pushSender).enviar(
+                "token-1",
+                "Recordatorio de consulta",
+                "Contenido de prueba",
+                Map.of("tipo", "RECORDATORIO", "notificacionId", "701"),
+                new PoliticaAndroidAviso("avisos_consultas", AndroidConfig.Priority.HIGH, ttlEsperadoMs)
+        );
+    }
+
+    @ParameterizedTest
+    @CsvSource({"AGENDA", "CANCELACION", "SUSPENSION", "HISTORIA_ACTUALIZADA"})
+    void elPushDeOtroTipoDuraSieteDiasAunqueLaConsultaEmpieceEnUnaHora(String tipo) {
+        when(repository.buscarEnvio(601L)).thenReturn(Optional.of(
+                envioConInicio(tipo, LocalDate.of(2026, 11, 3), LocalTime.of(11, 0))));
+        when(repository.marcarEnvio(601L, "ENVIADO")).thenReturn(1);
+
+        dispatcher().despachar(601L);
+
+        verify(pushSender).enviar(
+                eq("token-1"), any(), any(), any(), eq(POLITICA_SIETE_DIAS));
+    }
+
+    private EnvioNotificacion envioConInicio(String tipo, LocalDate fecha, LocalTime hora) {
+        return new EnvioNotificacion(
+                601L, 701L, tipo, "PUSH", "socio@example.com", "token-1",
+                "Contenido de prueba", fecha, hora, hora.plusMinutes(20),
+                "Cardiología", "Socio", null);
     }
 
     private EnvioNotificacion envio(String tipo, String canal, String token) {
