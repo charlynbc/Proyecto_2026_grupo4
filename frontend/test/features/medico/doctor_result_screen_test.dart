@@ -104,13 +104,13 @@ Future<void> _pump(
   await pumpAdminScreens(
     tester,
     size: const Size(900, 3000),
-    initialLocation: doctorResultLocation(15, patientName: patientName),
+    initialLocation: doctorResultLocation(15),
     routes: [
       GoRoute(
         path: kDoctorResultPath,
-        builder: (_, state) => DoctorAppointmentResultScreen(
+        builder: (_, _) => DoctorAppointmentResultScreen(
           appointmentId: 15,
-          patientName: state.uri.queryParameters['paciente'],
+          patientName: patientName,
         ),
       ),
       GoRoute(

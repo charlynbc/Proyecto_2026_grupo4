@@ -135,6 +135,8 @@ class _TimeSlotStatisticsTabState extends ConsumerState<TimeSlotStatisticsTab>
           ),
           const SizedBox(height: 16),
           specialties.when(
+            skipLoadingOnReload: true,
+            skipError: true,
             loading: () => const Text('Cargando especialidades'),
             error: (_, _) => Column(
               children: [

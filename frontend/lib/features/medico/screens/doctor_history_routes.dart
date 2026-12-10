@@ -1,7 +1,6 @@
 const String kDoctorPatientHistoryPath = '/medico/pacientes/:socioId/historia';
 
-String doctorPatientHistoryLocation(int socioId, {String? patientName}) {
-  final path = '/medico/pacientes/$socioId/historia';
-  if (patientName == null || patientName.isEmpty) return path;
-  return '$path?paciente=${Uri.encodeComponent(patientName)}';
-}
+/// La ruta de la historia del paciente [socioId]. El nombre del paciente no va
+/// en la dirección: quien abre la pantalla lo pasa en `extra`.
+String doctorPatientHistoryLocation(int socioId) =>
+    '/medico/pacientes/$socioId/historia';

@@ -593,6 +593,15 @@ abstract class BaseIntegracionIT {
         return turno;
     }
 
+    /** Una sesion vigente de la cuenta, para los tokens que se firman a mano. */
+    long sembrarSesion(long cuenta) {
+        return jdbc.queryForObject(
+                "INSERT INTO sesion (id_cuenta, token_renovacion_hash, vence_en)"
+                        + " VALUES (?, gen_random_uuid()::text, now() + interval '7 days')"
+                        + " RETURNING id_sesion",
+                Long.class, cuenta);
+    }
+
     long sembrarConsulta(long socio, long numero) {
         return jdbc.queryForObject(
                 "INSERT INTO consulta (id_socio, id_numero) VALUES (?, ?) RETURNING id_consulta",

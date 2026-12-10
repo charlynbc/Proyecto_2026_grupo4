@@ -25,9 +25,10 @@ public class FirebasePushSender implements PushSender {
             String token,
             String titulo,
             String cuerpo,
-            Map<String, String> datos
+            Map<String, String> datos,
+            PoliticaAndroidAviso politica
     ) {
-        Message mensaje = armarMensaje(token, titulo, cuerpo, datos);
+        Message mensaje = armarMensaje(token, titulo, cuerpo, datos, politica);
         try {
             FirebaseMessaging.getInstance().send(mensaje);
         } catch (FirebaseMessagingException exception) {
@@ -37,15 +38,15 @@ public class FirebasePushSender implements PushSender {
 
     /**
      * El mensaje de FCM: el aviso (titulo y cuerpo), los datos y la politica de
-     * Android segun el tipo que viaja en datos.get("tipo"): canal, prioridad y TTL.
+     * Android ya calculada por quien despacha: canal, prioridad y TTL.
      */
     static Message armarMensaje(
             String token,
             String titulo,
             String cuerpo,
-            Map<String, String> datos
+            Map<String, String> datos,
+            PoliticaAndroidAviso politica
     ) {
-        PoliticaAndroidAviso politica = PoliticaAndroidAviso.de(datos.get("tipo"));
         Message.Builder mensaje = Message.builder()
                 .setToken(token)
                 .setNotification(Notification.builder()

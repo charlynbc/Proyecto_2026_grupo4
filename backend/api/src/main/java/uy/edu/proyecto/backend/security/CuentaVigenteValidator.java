@@ -18,8 +18,9 @@ import uy.edu.proyecto.backend.auth.CuentaAuthRepository.Vigencia;
 /**
  * Comprueba en cada solicitud que la cuenta del JWT exista, siga habilitada y conserve el rol
  * del token. Un JWT emitido en o antes de la ultima reactivacion de la cuenta se rechaza, de modo
- * que reactivar una cuenta no revive los tokens previos a su inactivacion. Si la base no responde
- * se rechaza (nunca se omite la comprobacion).
+ * que reactivar una cuenta no revive los tokens previos a su inactivacion. El claim sid debe
+ * nombrar una sesion de esa cuenta sin revocar (RNF-08). Si la base no responde se rechaza (nunca
+ * se omite la comprobacion).
  */
 @Component
 public class CuentaVigenteValidator implements OAuth2TokenValidator<Jwt> {
@@ -41,9 +42,16 @@ public class CuentaVigenteValidator implements OAuth2TokenValidator<Jwt> {
             return rechazo("Identidad de cuenta invalida");
         }
 
+        long idSesion;
+        try {
+            idSesion = Long.parseLong(jwt.getClaimAsString("sid"));
+        } catch (NumberFormatException e) {
+            return rechazo("El token no identifica una sesion");
+        }
+
         Vigencia vigencia;
         try {
-            vigencia = repository.buscarVigencia(idCuenta).orElse(null);
+            vigencia = repository.buscarVigencia(idCuenta, idSesion).orElse(null);
         } catch (DataAccessException e) {
             LOG.error("No se pudo verificar la cuenta del token; se rechaza la solicitud", e);
             return rechazo("No fue posible verificar la cuenta");
@@ -53,6 +61,9 @@ public class CuentaVigenteValidator implements OAuth2TokenValidator<Jwt> {
                 || !vigencia.habilitada()
                 || !vigencia.primerIngresoCompletado()) {
             return rechazo("La cuenta no esta habilitada");
+        }
+        if (!vigencia.sesionVigente()) {
+            return rechazo("La sesion del token no esta vigente");
         }
         if (!vigencia.rol().equals(jwt.getClaimAsString("role"))) {
             return rechazo("El rol del token ya no coincide con la cuenta");

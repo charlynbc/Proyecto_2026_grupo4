@@ -9,6 +9,7 @@ import '../models/clinic.dart';
 import '../providers/correct_clinic_controller.dart';
 import '../providers/clinic_search_provider.dart';
 import '../providers/clinics_provider.dart';
+import '../providers/editable_clinic_provider.dart';
 import '../repositories/clinic_correction_repository.dart';
 import 'clinics_screen.dart';
 
@@ -76,13 +77,14 @@ class _EditClinicScreenState extends ConsumerState<EditClinicScreen> {
       }
       if (state.failure == ClinicCorrectionFailure.notFound &&
           previous?.failure != ClinicCorrectionFailure.notFound) {
+        ref.invalidate(editableClinicProvider(widget.id));
         ref.invalidate(clinicsProvider);
       }
     });
     final state = ref.watch(correctClinicControllerProvider);
     // Mantiene activa la lista mientras se actualiza la búsqueda.
     ref.watch(clinicSearchProvider);
-    final clinics = ref.watch(clinicsProvider);
+    final current = ref.watch(editableClinicProvider(widget.id));
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -93,7 +95,7 @@ class _EditClinicScreenState extends ConsumerState<EditClinicScreen> {
         title: const Text('Corregir consultorio'),
       ),
       body: CenteredContent(
-        child: clinics.when(
+        child: current.when(
           skipLoadingOnRefresh: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => Column(
@@ -101,19 +103,13 @@ class _EditClinicScreenState extends ConsumerState<EditClinicScreen> {
             children: [
               const Text('No pudimos cargar el consultorio.'),
               OutlinedButton(
-                onPressed: () => ref.invalidate(clinicsProvider),
+                onPressed: () =>
+                    ref.invalidate(editableClinicProvider(widget.id)),
                 child: const Text('Reintentar'),
               ),
             ],
           ),
-          data: (items) {
-            Clinic? clinic;
-            for (final item in items) {
-              if (item.id == widget.id) {
-                clinic = item;
-                break;
-              }
-            }
+          data: (clinic) {
             if (clinic == null) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

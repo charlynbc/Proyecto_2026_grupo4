@@ -19,7 +19,16 @@ Flutter debe usar este endpoint en Inicio en lugar de pedir `size=5` al listado.
 
 `GET /api/admin/anuncios` devuelve los anuncios con `id`, `titulo`,
 `publicadoEn`, `vigenteDesde`, `vigenteHasta`, `estado` (PROGRAMADO, VIGENTE,
-VENCIDO) y `posicion` opcional. `PUT /api/admin/anuncios/{id}/vigencia` recibe
+VENCIDO), `posicion` opcional e `imagenPortada`. `imagenPortada` es `{"id", "urlMiniatura"}`
+o `null`: `id` es el de la primera imagen de la novedad (por `orden` y, si empatan,
+por `id_imagen`, el mismo criterio que la portada pública) y `urlMiniatura` es la
+miniatura firmada con enlace de una hora, o `null` si la imagen no tiene
+miniatura o no se pudo firmar. La novedad sin imágenes trae `imagenPortada` en
+`null`. El campo `imagenPortada` figura siempre en cada fila y nunca incluye el
+original. Límite de costo: la lista no está paginada y firma una miniatura por
+cada novedad con portada, con una llamada a Storage por firma, así que el costo
+de cada pedido es proporcional al total de novedades. `GET /api/admin/anuncios/{id}`
+no cambia. `PUT /api/admin/anuncios/{id}/vigencia` recibe
 `{"vigenteDesde":null,"vigenteHasta":"2027-01-01T00:00:00-03:00"}` y
 responde 204; exige fin y valida su relación con inicio.
 

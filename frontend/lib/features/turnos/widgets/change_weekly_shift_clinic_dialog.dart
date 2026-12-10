@@ -224,9 +224,9 @@ class _ChangeWeeklyShiftClinicDialogState
               'conservan su consultorio.',
             ),
             const SizedBox(height: 16),
-            if (clinics.isLoading)
+            if (!clinics.hasValue && clinics.isLoading)
               const Center(child: CircularProgressIndicator())
-            else if (clinics.hasError)
+            else if (!clinics.hasValue)
               _ClinicsNotice(
                 message:
                     'No pudimos cargar los consultorios. Intentá de nuevo.',

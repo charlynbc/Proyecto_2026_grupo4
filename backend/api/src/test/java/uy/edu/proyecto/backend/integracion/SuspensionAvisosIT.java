@@ -170,9 +170,9 @@ class SuspensionAvisosIT extends BaseIntegracionIT {
         verify(correoSender).enviar(new CorreoMensaje(correoDe(ciSocio1), "Turno suspendido", cuerpoA));
         verify(correoSender).enviar(new CorreoMensaje(correoDe(ciSocio1), "Turno suspendido", cuerpoB));
         verify(pushSender).enviar(eq("token-a"), eq("Turno suspendido"), eq(cuerpoA),
-                eq(Map.of("tipo", "SUSPENSION", "notificacionId", String.valueOf(notificacion(consultaA)))));
+                eq(Map.of("tipo", "SUSPENSION", "notificacionId", String.valueOf(notificacion(consultaA)))), any());
         verify(pushSender).enviar(eq("token-a"), eq("Turno suspendido"), eq(cuerpoB),
-                eq(Map.of("tipo", "SUSPENSION", "notificacionId", String.valueOf(notificacion(consultaB)))));
+                eq(Map.of("tipo", "SUSPENSION", "notificacionId", String.valueOf(notificacion(consultaB)))), any());
 
         // La consulta de otro medico y otra especialidad no se toca ni recibe aviso.
         assertEquals("AGENDADA", estadoConsulta(consultaOtra));

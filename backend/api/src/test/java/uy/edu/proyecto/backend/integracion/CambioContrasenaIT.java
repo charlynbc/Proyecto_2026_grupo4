@@ -9,6 +9,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
@@ -113,32 +114,35 @@ class CambioContrasenaIT extends BaseIntegracionIT {
     @Test
     void dosCambiosConcurrentesSeSerializanYElSegundoUsaLaClaveVigente()
             throws Exception {
-        String token = tokenSocio(ciSocio1);
+        Respuesta sesion = login(ciSocio1, "SOCIO");
+        String token = sesion.json().path("token").asString();
+        String cookie = sesion.refreshToken();
         CyclicBarrier barrera = new CyclicBarrier(2);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            // Ambos conocen la clave actual: los dos cambios son validos y se
-            // serializan por el bloqueo de la fila; gana el ultimo commit.
+            // Los dos van con la cookie de la sesion, que el cambio conserva: el
+            // token sigue valiendo aunque un pedido se autentique despues de que
+            // el otro confirme. Se serializan por el bloqueo de la fila y el
+            // segundo ya no coincide con la clave vigente.
             Future<Respuesta> primero = pool.submit(() -> {
                 barrera.await(10, TimeUnit.SECONDS);
-                return post("/api/auth/cambiar-contrasena", token, """
+                return enviar("POST", "/api/auth/cambiar-contrasena", token, cookie, """
                         {"passwordActual":"%s","passwordNueva":"Clave-Uno-123"}
                         """.formatted(CLAVE));
             });
             Future<Respuesta> segundo = pool.submit(() -> {
                 barrera.await(10, TimeUnit.SECONDS);
-                return post("/api/auth/cambiar-contrasena", token, """
+                return enviar("POST", "/api/auth/cambiar-contrasena", token, cookie, """
                         {"passwordActual":"%s","passwordNueva":"Clave-Dos-123"}
                         """.formatted(CLAVE));
             });
 
-            List<Respuesta> respuestas = List.of(primero.get(), segundo.get());
-            for (Respuesta r : respuestas) {
-                assertTrue(r.estado() == 204 || r.estado() == 400,
-                        "estado inesperado: " + r.estado());
-            }
-            assertTrue(respuestas.stream().anyMatch(r -> r.estado() == 204),
-                    "al menos un cambio debe aplicarse");
+            List<Integer> estados = Stream.of(primero.get(), segundo.get())
+                    .map(Respuesta::estado)
+                    .sorted()
+                    .toList();
+            assertEquals(List.of(204, 400), estados,
+                    "un cambio se aplica y el otro ya no conoce la clave vigente");
 
             boolean entraConUno =
                     login(ciSocio1, "Clave-Uno-123", "SOCIO").estado() == 200;

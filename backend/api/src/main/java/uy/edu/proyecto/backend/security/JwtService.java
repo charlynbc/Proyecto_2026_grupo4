@@ -36,7 +36,8 @@ public class JwtService {
 
     public String generar(
             Long usuarioId,
-            String rol
+            String rol,
+            long idSesion
     ) {
 
         Instant ahora =
@@ -58,6 +59,10 @@ public class JwtService {
                                 "role",
                                 rol
                         )
+
+                        // Sesion que dio origen al token: al revocarla, el
+                        // token deja de servir (RNF-08).
+                        .claim("sid", Long.toString(idSesion))
 
                         // Precision completa para invalidar JWT anteriores a
                         // una reactivacion incluso dentro del mismo segundo.

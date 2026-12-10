@@ -58,9 +58,11 @@ class CuentasInactivasIT extends BaseIntegracionIT {
         }
     }
 
-    private String firmar(JwtEncoder encoder, String sub, String rol, Instant emision, Instant vence) {
+    private String firmar(JwtEncoder encoder, String sub, String rol, long sid,
+            Instant emision, Instant vence) {
         JwtClaimsSet claims = JwtClaimsSet.builder().issuer("grupo4-api").subject(sub)
-                .claim("role", rol).issuedAt(emision).expiresAt(vence).build();
+                .claim("role", rol).claim("sid", Long.toString(sid))
+                .issuedAt(emision).expiresAt(vence).build();
         return encoder.encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
     }
@@ -109,14 +111,22 @@ class CuentasInactivasIT extends BaseIntegracionIT {
     @Test
     void cuentaInexistenteConJwtFirmadoSeRechaza() {
         Instant ahora = Instant.now();
-        String token = firmar(jwtEncoder, "9999999", "SOCIO", ahora, ahora.plusSeconds(600));
+        // Una cuenta que no existe no puede tener sesiones (clave foranea): se usa
+        // el id de una sesion real para que el token solo falle por la cuenta.
+        long sesion = sembrarSesion(idSocio1);
+        String token = firmar(jwtEncoder, "9999999", "SOCIO", sesion, ahora, ahora.plusSeconds(600));
         assertEquals(401, get(RUTA, token).estado());
     }
 
     @Test
     void tokenExpiradoSeRechaza() {
         Instant ahora = Instant.now();
-        String token = firmar(jwtEncoder, String.valueOf(idSocio1), "SOCIO",
+        long sesion = sembrarSesion(idSocio1);
+        String sub = String.valueOf(idSocio1);
+        String vigente = firmar(jwtEncoder, sub, "SOCIO", sesion, ahora, ahora.plusSeconds(600));
+        assertEquals(200, get(RUTA, vigente).estado());
+
+        String token = firmar(jwtEncoder, sub, "SOCIO", sesion,
                 ahora.minusSeconds(3600), ahora.minusSeconds(1800));
         assertEquals(401, get(RUTA, token).estado());
     }
@@ -129,7 +139,11 @@ class CuentasInactivasIT extends BaseIntegracionIT {
                 .withSecretKey(new SecretKeySpec(otraClave, "HmacSHA256"))
                 .algorithm(MacAlgorithm.HS256).build();
         Instant ahora = Instant.now();
-        String token = firmar(ajeno, String.valueOf(idSocio1), "SOCIO", ahora, ahora.plusSeconds(600));
+        long sesion = sembrarSesion(idSocio1);
+        String sub = String.valueOf(idSocio1);
+        String propio = firmar(jwtEncoder, sub, "SOCIO", sesion, ahora, ahora.plusSeconds(600));
+        assertEquals(200, get(RUTA, propio).estado());
+        String token = firmar(ajeno, sub, "SOCIO", sesion, ahora, ahora.plusSeconds(600));
         assertEquals(401, get(RUTA, token).estado());
 
         String valido = tokenSocio(ciSocio1);
@@ -141,7 +155,13 @@ class CuentasInactivasIT extends BaseIntegracionIT {
     @Test
     void rolAdulteradoEnElTokenNoOtorgaPrivilegios() {
         Instant ahora = Instant.now();
-        String token = firmar(jwtEncoder, String.valueOf(idSocio1), "ADMINISTRADOR",
+        long sesion = sembrarSesion(idSocio1);
+        String sub = String.valueOf(idSocio1);
+        // Con su rol real la misma sesion sirve: lo unico adulterado es el rol.
+        String propio = firmar(jwtEncoder, sub, "SOCIO", sesion, ahora, ahora.plusSeconds(600));
+        assertEquals(200, get(RUTA, propio).estado());
+
+        String token = firmar(jwtEncoder, sub, "ADMINISTRADOR", sesion,
                 ahora, ahora.plusSeconds(600));
         assertEquals(401, get("/api/usuarios", token).estado());
     }

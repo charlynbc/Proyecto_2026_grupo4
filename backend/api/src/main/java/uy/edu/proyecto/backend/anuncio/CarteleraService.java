@@ -28,7 +28,17 @@ public class CarteleraService {
         this.repo=repo; this.anuncios=anuncios; this.almacen=almacen;
     }
     @Transactional(readOnly=true)
-    public List<AnuncioDTO.Administracion> listar() { return repo.listar(); }
+    public List<AnuncioDTO.Administracion> listar() {
+        // Una firma por novedad con portada: solo la miniatura, nunca el original.
+        return repo.listar().stream().map(f -> {
+            var p = f.portada();
+            var portada = p == null ? null
+                    : new AnuncioDTO.PortadaAdministracion(p.id(), Miniaturas.enlace(almacen, p.referencia()));
+            var a = f.fila();
+            return new AnuncioDTO.Administracion(a.id(), a.titulo(), a.publicadoEn(), a.vigenteDesde(),
+                    a.vigenteHasta(), a.estado(), a.posicion(), portada);
+        }).toList();
+    }
     @Transactional(readOnly=true)
     public AnuncioDTO.DetalleAdministracion detalle(long id) {
         var fila=repo.administracion(id);

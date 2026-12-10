@@ -55,11 +55,17 @@ public class AuthService {
                 .buscarHabilitadaPorId(rotado.idCuenta())
                 .orElseThrow(this::credencialesInvalidasModernas);
 
-        return resultadoCuenta(cuenta, rotado.token());
+        return resultadoCuenta(cuenta, rotado.token(), rotado.idSesion());
     }
 
-    public void logout(String refreshToken) {
+    /**
+     * Revoca la sesion de la cookie de renovacion y la del token de acceso:
+     * sin cookie, o con la de otra sesion, el token usado igual deja de servir.
+     */
+    @Transactional
+    public void logout(String refreshToken, long idCuenta, long idSesion) {
         sesionTokenService.revocar(refreshToken);
+        sesionTokenService.revocarSesion(idSesion, idCuenta);
     }
 
     private AuthResult loginCuenta(LoginRequest request) {
@@ -105,14 +111,16 @@ public class AuthService {
 
         SesionTokenService.Emitido refresh =
                 sesionTokenService.emitir(cuenta.id());
-        return resultadoCuenta(cuenta, refresh.token());
+        return resultadoCuenta(cuenta, refresh.token(), refresh.idSesion());
     }
 
     private AuthResult resultadoCuenta(
             CuentaAutenticacion cuenta,
-            String refreshToken
+            String refreshToken,
+            long idSesion
     ) {
-        String accessToken = jwtService.generar(cuenta.id(), cuenta.rol());
+        String accessToken =
+                jwtService.generar(cuenta.id(), cuenta.rol(), idSesion);
         return new AuthResult(
                 new LoginResponse(
                         accessToken,

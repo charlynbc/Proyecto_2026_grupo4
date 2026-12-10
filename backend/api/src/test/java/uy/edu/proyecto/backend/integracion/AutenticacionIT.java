@@ -28,17 +28,43 @@ class AutenticacionIT extends BaseIntegracionIT {
     @Autowired
     JwtEncoder jwtEncoder;
 
-    private String tokenVencido(long cuenta, String rol) {
-        Instant antes = Instant.now().minusSeconds(3600);
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+    /** Token bien firmado de esa sesion, emitido hace una hora: ya vencido. */
+    private String tokenVencido(long cuenta, String rol, long sid) {
+        return tokenFirmado(cuenta, rol, sid, Instant.now().minusSeconds(3600));
+    }
+
+    /** Token bien firmado y sin vencer; con sid null no lleva ese claim. */
+    private String tokenFirmado(long cuenta, String rol, Long sid) {
+        return tokenFirmado(cuenta, rol, sid, Instant.now());
+    }
+
+    private String tokenFirmado(long cuenta, String rol, Long sid, Instant emision) {
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer("grupo4-api")
                 .subject(Long.toString(cuenta))
                 .claim("role", rol)
-                .issuedAt(antes)
-                .expiresAt(antes.plusSeconds(900))
-                .build();
+                .issuedAt(emision)
+                .expiresAt(emision.plusSeconds(900));
+        if (sid != null) {
+            claims.claim("sid", Long.toString(sid));
+        }
         return jwtEncoder.encode(JwtEncoderParameters.from(
-                JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+                JwsHeader.with(MacAlgorithm.HS256).build(), claims.build())).getTokenValue();
+    }
+
+    /** Ruta de solo lectura abierta a cualquier cuenta autenticada. */
+    private static final String RUTA_PROTEGIDA = "/api/especialidades";
+
+    private static String cambioDeClave() {
+        return """
+                {"passwordActual":"%s","passwordNueva":"Clave-Nueva-9"}
+                """.formatted(CLAVE);
+    }
+
+    /** El id de la unica sesion que la cuenta tiene en la base. */
+    private long idSesion(long cuenta) {
+        return jdbc.queryForObject(
+                "SELECT id_sesion FROM sesion WHERE id_cuenta = ?", Long.class, cuenta);
     }
 
     private int sesionesActivas(long cuenta) {
@@ -117,7 +143,9 @@ class AutenticacionIT extends BaseIntegracionIT {
         // Razon de ser de la correccion b7b73e6: el servidor rechaza un bearer vencido
         // incluso en /api/auth/refresh, por eso el cliente nunca debe enviarlo.
         Respuesta inicial = login(ciSocio1, "SOCIO");
-        String vencido = tokenVencido(idSocio1, "SOCIO");
+        long sesion = idSesion(idSocio1);
+        assertEquals(200, get(RUTA_PROTEGIDA, tokenFirmado(idSocio1, "SOCIO", sesion)).estado());
+        String vencido = tokenVencido(idSocio1, "SOCIO", sesion);
 
         Respuesta conBearer = enviar("POST", "/api/auth/refresh", vencido, inicial.refreshToken(), null);
         assertEquals(401, conBearer.estado());
@@ -153,7 +181,10 @@ class AutenticacionIT extends BaseIntegracionIT {
     void logoutConAccessTokenVencidoSeRecuperaRenovandoSinBearerYReintentando() {
         Respuesta inicial = login(ciFuncionario, "EMPLEADO");
         String refresh = inicial.refreshToken();
-        String vencido = tokenVencido(idFuncionario, "FUNCIONARIO");
+        long sesion = idSesion(idFuncionario);
+        assertEquals(200,
+                get(RUTA_PROTEGIDA, tokenFirmado(idFuncionario, "FUNCIONARIO", sesion)).estado());
+        String vencido = tokenVencido(idFuncionario, "FUNCIONARIO", sesion);
 
         Respuesta rechazado = enviar("POST", "/api/auth/logout", vencido, refresh, null);
         assertEquals(401, rechazado.estado());
@@ -188,6 +219,122 @@ class AutenticacionIT extends BaseIntegracionIT {
         Respuesta inicial = login(ciSocio1, "SOCIO");
         assertEquals(401, enviar("POST", "/api/auth/logout", null, inicial.refreshToken(), null).estado());
         assertEquals(1, sesionesActivas(idSocio1));
+    }
+
+    /* ---------- RNF-08: el token de acceso muere con su sesion ---------- */
+
+    @Test
+    void logoutDejaSinEfectoElTokenDeAccesoYaEmitido() {
+        Respuesta inicial = login(ciSocio1, "SOCIO");
+        String acceso = inicial.json().path("token").asString();
+        assertEquals(200, get(RUTA_PROTEGIDA, acceso).estado());
+
+        assertEquals(204, enviar("POST", "/api/auth/logout", acceso, inicial.refreshToken(), null).estado());
+
+        assertEquals(401, get(RUTA_PROTEGIDA, acceso).estado(),
+                "El token de una sesion cerrada no debe servir");
+    }
+
+    @Test
+    void tokenRenovadoSirveYDejaDeServirAlCerrarSesion() {
+        Respuesta inicial = login(ciSocio1, "SOCIO");
+        String accesoInicial = inicial.json().path("token").asString();
+        Respuesta renovada = enviar("POST", "/api/auth/refresh", null, inicial.refreshToken(), null);
+        assertEquals(200, renovada.estado());
+        String accesoNuevo = renovada.json().path("token").asString();
+        assertEquals(200, get(RUTA_PROTEGIDA, accesoNuevo).estado());
+
+        assertEquals(204,
+                enviar("POST", "/api/auth/logout", accesoNuevo, renovada.refreshToken(), null).estado());
+
+        assertEquals(401, get(RUTA_PROTEGIDA, accesoNuevo).estado(),
+                "El token renovado de una sesion cerrada no debe servir");
+        assertEquals(401, get(RUTA_PROTEGIDA, accesoInicial).estado(),
+                "El token previo a la renovacion es de la misma sesion");
+    }
+
+    @Test
+    void cambiarLaContrasenaDejaSinEfectoElTokenDeLasDemasSesiones() {
+        Respuesta actual = login(ciSocio1, "SOCIO");
+        String accesoActual = actual.json().path("token").asString();
+        String accesoOtra = login(ciSocio1, "SOCIO").json().path("token").asString();
+        assertEquals(200, get(RUTA_PROTEGIDA, accesoOtra).estado());
+
+        Respuesta cambio = enviar("POST", "/api/auth/cambiar-contrasena",
+                accesoActual, actual.refreshToken(), cambioDeClave());
+        assertEquals(204, cambio.estado(), cambio.cuerpo());
+
+        assertEquals(200, get(RUTA_PROTEGIDA, accesoActual).estado(),
+                "La sesion desde la que se cambia la clave se conserva");
+        assertEquals(401, get(RUTA_PROTEGIDA, accesoOtra).estado(),
+                "El token de una sesion revocada por el cambio no debe servir");
+    }
+
+    @Test
+    void cambiarLaContrasenaSinCookieDejaSinEfectoElTokenUsado() {
+        String acceso = tokenSocio(ciSocio1);
+        assertEquals(200, get(RUTA_PROTEGIDA, acceso).estado());
+
+        Respuesta cambio = post("/api/auth/cambiar-contrasena", acceso, cambioDeClave());
+        assertEquals(204, cambio.estado(), cambio.cuerpo());
+        assertEquals(0, sesionesActivas(idSocio1));
+
+        assertEquals(401, get(RUTA_PROTEGIDA, acceso).estado(),
+                "Sin cookie se revocan todas las sesiones, incluida la del token usado");
+    }
+
+    @Test
+    void logoutSinCookieDejaSinEfectoElTokenUsado() {
+        String acceso = tokenSocio(ciSocio1);
+        assertEquals(200, get(RUTA_PROTEGIDA, acceso).estado());
+
+        assertEquals(204, post("/api/auth/logout", acceso, null).estado());
+
+        assertEquals(401, get(RUTA_PROTEGIDA, acceso).estado(),
+                "Sin cookie se revoca igual la sesion del token");
+        assertEquals(0, sesionesActivas(idSocio1));
+    }
+
+    @Test
+    void tokenSinSidEsRechazado() {
+        long sesion = sembrarSesion(idSocio1);
+        assertEquals(200, get(RUTA_PROTEGIDA, tokenFirmado(idSocio1, "SOCIO", sesion)).estado());
+
+        assertEquals(401, get(RUTA_PROTEGIDA, tokenFirmado(idSocio1, "SOCIO", null)).estado(),
+                "Un token que no dice a que sesion pertenece no debe servir");
+    }
+
+    @Test
+    void tokenConSidDeUnaSesionInexistenteEsRechazado() {
+        long sesion = sembrarSesion(idSocio1);
+        assertEquals(200, get(RUTA_PROTEGIDA, tokenFirmado(idSocio1, "SOCIO", sesion)).estado());
+
+        assertEquals(401,
+                get(RUTA_PROTEGIDA, tokenFirmado(idSocio1, "SOCIO", sesion + 1000)).estado(),
+                "Sin fila de sesion no hay token vigente");
+    }
+
+    @Test
+    void tokenConSidDeOtraCuentaEsRechazado() {
+        long sesionAjena = sembrarSesion(idSocio2);
+        assertEquals(200, get(RUTA_PROTEGIDA, tokenFirmado(idSocio2, "SOCIO", sesionAjena)).estado());
+
+        assertEquals(401, get(RUTA_PROTEGIDA, tokenFirmado(idSocio1, "SOCIO", sesionAjena)).estado(),
+                "La sesion tiene que ser de la cuenta del token");
+    }
+
+    @Test
+    void logoutNoAfectaElTokenDeOtraSesionDeLaMismaCuenta() {
+        String accesoA = tokenSocio(ciSocio1);
+        Respuesta b = login(ciSocio1, "SOCIO");
+        String accesoB = b.json().path("token").asString();
+
+        assertEquals(204, enviar("POST", "/api/auth/logout", accesoB, b.refreshToken(), null).estado());
+
+        assertEquals(200, get(RUTA_PROTEGIDA, accesoA).estado(),
+                "La otra sesion de la cuenta sigue abierta");
+        assertEquals(401, get(RUTA_PROTEGIDA, accesoB).estado(),
+                "El token de la sesion cerrada no debe servir");
     }
 
     @Test

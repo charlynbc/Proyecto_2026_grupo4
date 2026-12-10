@@ -148,7 +148,7 @@ Procesos programados de avisos. Tiene valor por defecto: solo hace falta cargarl
 
 | Variable | Obligatoria | Por defecto | Descripción |
 |---|---|---|---|
-| `NOTIFICACIONES_PROCESOS_PROGRAMADOS_HABILITADOS` | no | `true` | Con `false` no corre el poller programado de envíos (ni lo hará el futuro job de recordatorios). El envío que se hace al crear la notificación no cambia. **El servicio `backend-dev` debe tener `false`**: `backend` y `backend-dev` comparten la base de pruebas, y el poller de dev marca como `FALLIDO` los envíos que agarra del otro. |
+| `NOTIFICACIONES_PROCESOS_PROGRAMADOS_HABILITADOS` | no | `true` | Con `false` no corren el poller programado de envíos ni el proceso que genera los recordatorios de consulta. El envío que se hace al crear la notificación no cambia. **El servicio `backend-dev` debe tener `false`**: `backend` y `backend-dev` comparten la base de pruebas, y el poller de dev marca como `FALLIDO` los envíos que agarra del otro. |
 
 Parámetros de negocio (RNF-26). **Todos tienen valor por defecto** (el definido en la sección 3.1.3
 de Requerimientos): solo hace falta cargarlos en Railway para usar un valor distinto. Los lee un único
@@ -169,7 +169,7 @@ aplica al reiniciar el servicio, sin reconstruirlo.
 | `PARAM_PASE_VIGENCIA_INICIAL_DIAS` | no | 90 | Vigencia de un pase si el médico no indica otra, en días. |
 | `PARAM_PASE_VIGENCIA_MINIMA_DIAS` | no | 1 | Vigencia mínima que el médico puede fijar, en días. |
 | `PARAM_PASE_VIGENCIA_MAXIMA_DIAS` | no | 365 | Vigencia máxima que el médico puede fijar, en días. |
-| `PARAM_RECORDATORIO_ANTELACION_HORAS` | no | 24 | Antelación del recordatorio de consulta, en horas. Se lee y valida, pero ningún envío la usa todavía. |
+| `PARAM_RECORDATORIO_ANTELACION_HORAS` | no | 24 | Antelación con la que se programa el recordatorio de una consulta, en horas. Si la consulta se agenda con menos anticipación, no se genera. |
 | `PASSWORD_MIN_LENGTH` | no | 8 | Largo mínimo de la contraseña. |
 | `FIRST_LOGIN_TOKEN_VALIDITY_HOURS` | no | 24 | Vigencia del enlace de primer ingreso, en horas. |
 | `RECOVERY_TOKEN_VALIDITY_HOURS` | no | 24 | Vigencia del enlace de recuperación de contraseña, en horas. |
@@ -251,16 +251,32 @@ configuración para Android (`AndroidConfig`):
 |---|---|
 | Canal de notificaciones | `avisos_consultas`, el mismo para todos los tipos |
 | Prioridad | alta, para todos los tipos (también uno desconocido) |
-| Vigencia (TTL), recordatorio de consulta | 2 horas |
+| Vigencia (TTL), recordatorio de consulta | lo que falta hasta el inicio de la consulta, con un mínimo de 5 minutos y un máximo de 28 días |
 | Vigencia (TTL), agenda, cancelación, suspensión y historia clínica actualizada | 7 días |
 
 La vigencia es cuánto tiempo guarda FCM el aviso si el celular está apagado o
 sin conexión: pasado ese tiempo se descarta y no se entrega. El recordatorio
-dura poco porque deja de servir cuando empieza la consulta. Se programa con la
-antelación que define `PARAM_RECORDATORIO_ANTELACION_HORAS` (24 por defecto),
-así que con el valor por defecto sale mucho antes de la consulta. Con una
-antelación menor que 2 horas, un recordatorio retenido podría entregarse hasta 2
-horas después de enviado, ya empezada la consulta.
+deja de servir cuando empieza la consulta, así que su vigencia es el tiempo que
+falta hasta ese momento, medido cuando se envía el aviso (con la fecha y la hora
+de la consulta en `America/Montevideo`). Eso hace que no dependa de la
+antelación (`PARAM_RECORDATORIO_ANTELACION_HORAS`, 24 por defecto): con 24 horas
+de antelación el aviso se guarda hasta 24 horas, con 1 hora de antelación hasta 1
+hora y con 48 horas de antelación hasta 48 horas.
+
+Reglas de la vigencia del recordatorio:
+
+- **Mínimo de 5 minutos.** Nunca es cero ni negativa: si la consulta empieza en
+  menos de 5 minutos, o ya empezó, igual se envía con 5 minutos.
+- **Máximo de 28 días**, el límite de FCM. Una consulta más lejana que eso usa
+  28 días.
+- Se redondea hacia abajo a segundos enteros, que es lo que FCM recibe (por
+  ejemplo `3600s`).
+- Los demás tipos de aviso, y un tipo desconocido o nulo, siguen con 7 días sin
+  importar la fecha de la consulta.
+
+El texto del recordatorio lleva la fecha (`dd/mm/aaaa`) y la hora de la
+consulta, no una palabra relativa como "mañana", así que sigue siendo correcto
+aunque el aviso llegue tarde.
 
 ### La app tiene que crear el canal
 
