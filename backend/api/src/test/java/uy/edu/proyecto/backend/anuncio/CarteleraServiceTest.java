@@ -95,4 +95,46 @@ class CarteleraServiceTest {
         assertEquals("NO_ENCONTRADO",ex.getCode());
         verify(anuncios,never()).detalleCualquiera(anyLong());
     }
+
+    private static CarteleraRepository.Fila fila(long id,CarteleraRepository.Portada portada) {
+        return new CarteleraRepository.Fila(
+                new AnuncioDTO.Administracion(id,"Titulo "+id,PUBLICADO,null,null,"VIGENTE",null),portada);
+    }
+    @Test void listarConPortadaFirmaSoloLaMiniaturaDeLaPrimeraImagen() {
+        when(repo.listar()).thenReturn(List.of(fila(7,new CarteleraRepository.Portada(55,"2026/a.png"))));
+        when(almacen.enlaceTemporal("mini/2026/a.jpg")).thenReturn("https://storage.example/mini-a");
+        var r=service.listar();
+        assertEquals(1,r.size());
+        assertEquals(7,r.get(0).id());
+        assertEquals("Titulo 7",r.get(0).titulo());
+        assertEquals(new AnuncioDTO.PortadaAdministracion(55,"https://storage.example/mini-a"),r.get(0).imagenPortada());
+        verify(almacen).enlaceTemporal("mini/2026/a.jpg");
+        verify(almacen,never()).enlaceTemporal("2026/a.png");
+        verifyNoMoreInteractions(almacen);
+    }
+    @Test void listarConPortadaSinMiniaturaFirmableDejaLaUrlEnNull() {
+        when(repo.listar()).thenReturn(List.of(fila(8,new CarteleraRepository.Portada(66,"2026/b.png"))));
+        when(almacen.enlaceTemporal("mini/2026/b.jpg")).thenThrow(new IllegalStateException("sin miniatura"));
+        var r=service.listar();
+        assertEquals(new AnuncioDTO.PortadaAdministracion(66,null),r.get(0).imagenPortada());
+        verify(almacen,never()).enlaceTemporal("2026/b.png");
+    }
+    @Test void listarSinImagenesDejaLaPortadaEnNullYNoFirma() {
+        when(repo.listar()).thenReturn(List.of(fila(9,null)));
+        var r=service.listar();
+        assertNull(r.get(0).imagenPortada());
+        verifyNoInteractions(almacen);
+    }
+    @Test void listarConservaElOrdenYLosCamposDelRepositorio() {
+        var desde=OffsetDateTime.parse("2026-12-01T00:00:00-03:00");
+        var hasta=OffsetDateTime.parse("2026-12-31T00:00:00-03:00");
+        var base=new AnuncioDTO.Administracion(3,"Programada",PUBLICADO,desde,hasta,"PROGRAMADO",2);
+        when(repo.listar()).thenReturn(List.of(fila(4,null),new CarteleraRepository.Fila(base,null)));
+        var r=service.listar();
+        assertEquals(List.of(4L,3L),r.stream().map(AnuncioDTO.Administracion::id).toList());
+        assertEquals("PROGRAMADO",r.get(1).estado());
+        assertEquals(2,r.get(1).posicion());
+        assertEquals(desde,r.get(1).vigenteDesde());
+        assertEquals(hasta,r.get(1).vigenteHasta());
+    }
 }

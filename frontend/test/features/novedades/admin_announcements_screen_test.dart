@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:agenda_medica/core/network/api_exception.dart';
 import 'package:agenda_medica/core/router/app_sections.dart';
 import 'package:agenda_medica/features/auth/models/user_role.dart';
+import 'package:agenda_medica/features/novedades/announcement_image_provider.dart';
+import 'package:agenda_medica/features/novedades/announcement_images.dart';
+import 'package:agenda_medica/features/novedades/models/announcement_detail.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +16,81 @@ import '../../helpers/pump_app.dart';
 import 'admin_test_support.dart';
 
 typedef _Repo = AdminTestRepo;
+
+/// Las URL que pidió alguna imagen; la descarga nunca termina.
+final List<String> _requested = [];
+
+class _Source extends ImageProvider<_Source> {
+  _Source(this.url);
+
+  final String url;
+
+  @override
+  Future<_Source> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(_Source key, ImageDecoderCallback decode) {
+    _requested.add(url);
+    return OneFrameImageStreamCompleter(Completer<ImageInfo>().future);
+  }
+
+  @override
+  bool operator ==(Object other) => other is _Source && other.url == url;
+
+  @override
+  int get hashCode => url.hashCode;
+}
+
+/// La 30 (vigente) con miniatura, la 20 (programada) solo con el original y la
+/// 10 (vencida) sin imágenes.
+_Repo _coverRepo({String thumbnail = 'https://example.invalid/mini-30.jpg'}) =>
+    _Repo(
+      seed: [
+        adminTestEntry(
+          30,
+          'Jornada de vacunación',
+          published: DateTime.utc(2026, 11, 12, 12),
+          until: DateTime.utc(2026, 12, 1, 3),
+          images: [
+            AnnouncementImage(
+              id: 101,
+              order: 0,
+              url: 'https://example.invalid/grande-30.png',
+              thumbnailUrl: thumbnail,
+            ),
+          ],
+        ),
+        adminTestEntry(
+          20,
+          'Horarios de verano',
+          published: DateTime.utc(2026, 11, 10, 12),
+          from: DateTime.utc(2026, 11, 20, 3),
+          until: DateTime.utc(2026, 11, 21, 2, 59),
+          images: const [
+            AnnouncementImage(
+              id: 102,
+              order: 0,
+              url: 'https://example.invalid/grande-20.png',
+            ),
+          ],
+        ),
+        adminTestEntry(
+          10,
+          'Campaña anterior',
+          published: DateTime.utc(2026, 10, 1, 12),
+          until: DateTime.utc(2026, 11, 1, 3),
+        ),
+      ],
+    );
+
+Finder _cover(int id) => find.byKey(ValueKey('admin-announcement-cover-$id'));
+
+Finder _coverImage(int id) =>
+    find.descendant(of: _card(id), matching: find.byType(Image));
+
+Finder _marker(int id) =>
+    find.byKey(ValueKey('admin-announcement-cover-placeholder-$id'));
 
 Future<ProviderContainer> _pump(
   WidgetTester tester,
@@ -36,6 +115,122 @@ Future<void> _tapDelete(WidgetTester tester, int id) async {
 
 void main() {
   setUpAll(loadRoboto);
+
+  group('miniatura de la portada', () {
+    setUp(() {
+      _requested.clear();
+      announcementSourceBuilder = _Source.new;
+      PaintingBinding.instance.imageCache
+        ..clear()
+        ..clearLiveImages();
+    });
+
+    tearDown(() => announcementSourceBuilder = announcementImageSource);
+
+    for (final (width, size) in [
+      (1280.0, const Size(144, 112)),
+      (400.0, const Size(72, 88)),
+    ]) {
+      testWidgets('con $width dp la fila con miniatura pide solo la miniatura '
+          'y el bloque mide $size', (tester) async {
+        await _pump(tester, _coverRepo(), width: width);
+
+        final image = tester.widget<Image>(_coverImage(30));
+        final provider = image.image as AnnouncementImageProvider;
+        expect(provider.url, 'https://example.invalid/mini-30.jpg');
+        expect(provider.variant, AnnouncementImageVariant.thumbnail);
+        expect(provider.imageId, 101);
+        expect(_requested, ['https://example.invalid/mini-30.jpg']);
+        expect(tester.getSize(_cover(30)), size);
+      });
+    }
+
+    testWidgets('una novedad sin imágenes muestra el marcador y no pide '
+        'nada', (tester) async {
+      await _pump(tester, _coverRepo());
+
+      expect(_marker(10), findsOneWidget);
+      expect(
+        find.descendant(
+          of: _marker(10),
+          matching: find.byIcon(Icons.campaign_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(_coverImage(10), findsNothing);
+      expect(tester.getSize(_cover(10)), const Size(144, 112));
+    });
+
+    testWidgets('con imagen pero sin miniatura muestra el marcador y no baja '
+        'el original', (tester) async {
+      await _pump(tester, _coverRepo());
+
+      expect(_marker(20), findsOneWidget);
+      expect(_coverImage(20), findsNothing);
+      expect(
+        _requested,
+        isNot(contains('https://example.invalid/grande-20.png')),
+      );
+      expect(
+        _requested.contains('https://example.invalid/grande-30.png'),
+        isFalse,
+      );
+    });
+
+    testWidgets('el marcador usa el color de fondo de la lista de socios', (
+      tester,
+    ) async {
+      await _pump(tester, _coverRepo());
+
+      final box = tester.widget<ColoredBox>(_marker(10));
+      expect(
+        box.color,
+        Theme.of(tester.element(_card(10))).colorScheme.primaryContainer,
+      );
+    });
+
+    testWidgets('si la imagen no se puede bajar la fila sigue entera con el '
+        'marcador', (tester) async {
+      announcementSourceBuilder = announcementImageSource;
+      await _pump(
+        tester,
+        _coverRepo(thumbnail: 'https://example.invalid/mini-roto.jpg'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(_card(30), findsOneWidget);
+      expect(_marker(30), findsOneWidget);
+      expect(_inCard(30, 'Jornada de vacunación'), findsOneWidget);
+      expect(_inCard(30, 'Vigente'), findsOneWidget);
+      expect(find.byKey(const ValueKey('admin-view-30')), findsOneWidget);
+    });
+
+    testWidgets('a 320 px y texto al doble con miniatura no se desborda', (
+      tester,
+    ) async {
+      await _pump(tester, _coverRepo(), width: 320, scale: 2);
+
+      for (final key in [
+        'admin-view-30',
+        'admin-edit-30',
+        'admin-validity-30',
+        'admin-delete-30',
+      ]) {
+        final finder = find.byKey(ValueKey(key));
+        await tester.ensureVisible(finder);
+        final rect = tester.getRect(finder);
+        expect(rect.left, greaterThanOrEqualTo(0), reason: key);
+        expect(rect.right, lessThanOrEqualTo(320), reason: key);
+      }
+      await tester.ensureVisible(_cover(30));
+      final cover = tester.getRect(_cover(30));
+      expect(cover.left, greaterThanOrEqualTo(0));
+      expect(cover.right, lessThanOrEqualTo(320));
+      expect(_coverImage(30), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
 
   testWidgets('el título de la pantalla es Cartelera', (tester) async {
     await _pump(tester, _Repo());
