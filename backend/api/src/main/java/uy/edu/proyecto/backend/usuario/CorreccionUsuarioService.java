@@ -91,12 +91,14 @@ public class CorreccionUsuarioService {
                 request.apellido(), actual.apellido(), "apellido", 100);
         LocalDate fechaFinal = request.fechaNacimiento() == null
                 ? actual.fechaNacimiento()
-                : request.fechaNacimiento();
+                : validarFechaNacimiento(request.fechaNacimiento());
         String correoFinal = normalizarCorreo(request.correo(), actual.correo());
         String telefono1Final = normalizarObligatorio(
                 request.telefono1(), actual.telefono1(), "telefono1", 30);
+        validarTelefono(telefono1Final, actual.telefono1(), "telefono1");
         String telefono2Final = normalizarOpcional(
                 request.telefono2(), actual.telefono2(), "telefono2", 30);
+        validarTelefono(telefono2Final, actual.telefono2(), "telefono2");
         String direccionFinal = normalizarOpcional(
                 request.direccion(), actual.direccion(), "direccion", null);
         if (actual.primerIngresoCompletado() && direccionFinal == null) {
@@ -275,6 +277,31 @@ public class CorreccionUsuarioService {
             throw validacion("El campo " + campo + " supera la longitud permitida");
         }
         return normalizado.isEmpty() ? null : normalizado;
+    }
+
+    private LocalDate validarFechaNacimiento(LocalDate fecha) {
+        switch (FechaNacimiento.validar(fecha, clock)) {
+            case FUTURA -> throw validacion(
+                    "El campo fechaNacimiento no puede ser una fecha futura");
+            case ANTERIOR_A_1900 -> throw validacion(
+                    "El campo fechaNacimiento no puede ser anterior al 01/01/1900");
+            case VALIDA -> { }
+        }
+        return fecha;
+    }
+
+    /**
+     * Un telefono final null es un telefono2 borrado o ausente, y uno igual al
+     * guardado no se vuelve a validar: asi un telefono viejo que no cumple la
+     * regla no impide corregir otro dato de la cuenta.
+     */
+    private void validarTelefono(String nuevo, String guardado, String campo) {
+        if (nuevo == null || nuevo.equals(guardado)) {
+            return;
+        }
+        if (!ValidadorTelefono.esValido(nuevo)) {
+            throw validacion("El campo " + campo + " no es un teléfono válido");
+        }
     }
 
     private String normalizarCorreo(String correo, String actual) {

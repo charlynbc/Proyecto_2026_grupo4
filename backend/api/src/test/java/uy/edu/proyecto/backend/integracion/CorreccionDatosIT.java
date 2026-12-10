@@ -421,4 +421,56 @@ class CorreccionDatosIT extends BaseIntegracionIT {
         assertEquals(403, enviar("PATCH", CONSULTORIOS + idConsultorio,
                 tokenEmpleado(ciMedico), null, cuerpo).estado());
     }
+
+    @Test
+    void rechazaTelefonosInvalidosYFechasFueraDeRango() {
+        String token = tokenEmpleado(ciAdmin);
+
+        for (String cuerpo : new String[] {
+                "{\"telefono1\":\"abc\"}",
+                "{\"telefono1\":\"0800 1234\"}",
+                "{\"telefono2\":\"123\"}",
+                "{\"fechaNacimiento\":\"1899-12-31\"}",
+                "{\"fechaNacimiento\":\"2999-01-01\"}"
+        }) {
+            Respuesta r = enviar("PATCH", USUARIOS + idSocio1, token, null, cuerpo);
+            assertEquals(400, r.estado(), cuerpo);
+            assertEquals("VALIDACION", r.codigo(), cuerpo);
+        }
+        assertEquals("099111222", jdbc.queryForObject(
+                "SELECT telefono_1 FROM cuenta WHERE id_cuenta = ?",
+                String.class, idSocio1));
+    }
+
+    @Test
+    void aceptaFechaDel1900YTelefonoInternacional() {
+        Respuesta r = enviar("PATCH", USUARIOS + idSocio1, tokenEmpleado(ciAdmin),
+                null, """
+                {"fechaNacimiento":"1900-01-01","telefono1":"+34 612345678"}
+                """);
+
+        assertEquals(200, r.estado(), r.cuerpo());
+        assertEquals("1900-01-01", r.json().path("fechaNacimiento").asString());
+        assertEquals("+34 612345678", r.json().path("telefono1").asString());
+    }
+
+    @Test
+    void conTelefonoViejoInvalidoSePuedeEditarOtroCampoYReenviarElMismo() {
+        jdbc.update("UPDATE cuenta SET telefono_1 = '12345' WHERE id_cuenta = ?",
+                idSocio1);
+        String token = tokenEmpleado(ciAdmin);
+
+        Respuesta otroCampo = enviar("PATCH", USUARIOS + idSocio1, token, null,
+                "{\"direccion\":\"Calle Nueva 5\"}");
+        assertEquals(200, otroCampo.estado(), otroCampo.cuerpo());
+        assertEquals("12345", otroCampo.json().path("telefono1").asString());
+
+        Respuesta mismo = enviar("PATCH", USUARIOS + idSocio1, token, null,
+                "{\"telefono1\":\"12345\",\"direccion\":\"Calle Nueva 6\"}");
+        assertEquals(200, mismo.estado(), mismo.cuerpo());
+
+        Respuesta otro = enviar("PATCH", USUARIOS + idSocio1, token, null,
+                "{\"telefono1\":\"123456\"}");
+        assertEquals(400, otro.estado(), otro.cuerpo());
+    }
 }

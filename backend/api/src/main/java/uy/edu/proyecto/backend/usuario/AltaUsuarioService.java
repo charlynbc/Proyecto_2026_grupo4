@@ -1,5 +1,6 @@
 package uy.edu.proyecto.backend.usuario;
 
+import java.time.Clock;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -26,9 +27,11 @@ public class AltaUsuarioService {
     );
 
     private final CuentaRepository repository;
+    private final Clock clock;
 
-    public AltaUsuarioService(CuentaRepository repository) {
+    public AltaUsuarioService(CuentaRepository repository, Clock clock) {
         this.repository = repository;
+        this.clock = clock;
     }
 
     @Transactional
@@ -153,6 +156,18 @@ public class AltaUsuarioService {
         }
         if (!ROLES.contains(request.rol().trim())) {
             throw validacion("El rol indicado no es válido");
+        }
+        if (!ValidadorTelefono.esValido(request.telefono1())) {
+            throw validacion("El teléfono no es válido");
+        }
+        if (!estaVacio(request.telefono2())
+                && !ValidadorTelefono.esValido(request.telefono2())) {
+            throw validacion("El teléfono 2 no es válido");
+        }
+        String mensajeFecha = FechaNacimiento.mensaje(
+                FechaNacimiento.validar(request.fechaNacimiento(), clock));
+        if (mensajeFecha != null) {
+            throw validacion(mensajeFecha);
         }
     }
 
