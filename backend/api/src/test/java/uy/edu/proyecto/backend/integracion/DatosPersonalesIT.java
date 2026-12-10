@@ -261,4 +261,43 @@ class DatosPersonalesIT extends BaseIntegracionIT {
                 "SELECT 1 FROM cuenta WHERE id_cuenta = ? AND direccion = 'Solo de socio 1'",
                 idSocio2).isEmpty());
     }
+
+    @Test
+    void rechazaTelefonosInvalidosYAceptaInternacionales() {
+        String token = tokenSocio(ciSocio1);
+
+        for (String cuerpo : new String[] {
+                "{\"telefono1\":\"abc\"}",
+                "{\"telefono1\":\"0800 1234\"}",
+                "{\"telefono2\":\"123\"}"
+        }) {
+            Respuesta r = enviar("PATCH", "/api/cuentas/me", token, null, cuerpo);
+            assertEquals(400, r.estado(), cuerpo);
+            assertEquals("VALIDACION", r.codigo(), cuerpo);
+        }
+
+        Respuesta ok = enviar("PATCH", "/api/cuentas/me", token, null,
+                "{\"telefono1\":\"+34 612345678\",\"telefono2\":\"\"}");
+        assertEquals(200, ok.estado(), ok.cuerpo());
+        assertEquals("+34 612345678", ok.json().path("telefono1").asString());
+    }
+
+    @Test
+    void conTelefonoViejoInvalidoSePuedeEditarOtroCampoYReenviarElMismo() {
+        jdbc.update("UPDATE cuenta SET telefono_1 = '12345' WHERE id_cuenta = ?",
+                idSocio1);
+        String token = tokenSocio(ciSocio1);
+
+        Respuesta otroCampo = enviar("PATCH", "/api/cuentas/me", token, null,
+                "{\"direccion\":\"Calle Nueva 5\"}");
+        assertEquals(200, otroCampo.estado(), otroCampo.cuerpo());
+
+        Respuesta mismo = enviar("PATCH", "/api/cuentas/me", token, null,
+                "{\"telefono1\":\"12345\"}");
+        assertEquals(200, mismo.estado(), mismo.cuerpo());
+
+        Respuesta otro = enviar("PATCH", "/api/cuentas/me", token, null,
+                "{\"telefono1\":\"123456\"}");
+        assertEquals(400, otro.estado(), otro.cuerpo());
+    }
 }

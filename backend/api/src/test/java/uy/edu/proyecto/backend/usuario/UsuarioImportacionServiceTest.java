@@ -1,6 +1,9 @@
 package uy.edu.proyecto.backend.usuario;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -28,6 +31,11 @@ class UsuarioImportacionServiceTest {
 
     private static final int[] PESOS = {2, 9, 8, 7, 6, 3, 4};
 
+    // 12:00 UTC del 04/11/2026: en Montevideo es el 04/11/2026.
+    private static final Clock CLOCK = Clock.fixed(
+            Instant.parse("2026-11-04T12:00:00Z"),
+            ZoneId.of("America/Montevideo"));
+
     private final CuentaRepository repository = mock(CuentaRepository.class);
     private final EspecialidadRepository especialidadRepository =
             mock(EspecialidadRepository.class);
@@ -38,7 +46,8 @@ class UsuarioImportacionServiceTest {
             new UsuarioImportacionService(
                     repository,
                     especialidadRepository,
-                    altaUsuarioService
+                    altaUsuarioService,
+                    CLOCK
             );
 
     private static String ci(int cuerpo) {
@@ -255,5 +264,43 @@ class UsuarioImportacionServiceTest {
         assertEquals("Perez", fila.apellido());
         assertEquals("SOCIO", fila.rol());
         assertNull(fila.error());
+    }
+
+    @Test
+    void previsualizaMarcaLaFilaConTelefonoInvalido() {
+        when(repository.buscarPersona(anyString()))
+                .thenReturn(Optional.empty());
+
+        var resultado = service.previsualizar(encabezado()
+                + ci(4000020) + ",Juan,Perez,1990-01-15,juan@example.org,"
+                + "123,,,SOCIO,\n"
+                + filaSocio(4000021));
+
+        assertEquals(2, resultado.total());
+        assertEquals(1, resultado.validas());
+        assertEquals(1, resultado.invalidas());
+        assertEquals("El teléfono no es válido",
+                resultado.errores().get(0).error());
+    }
+
+    @Test
+    void previsualizaMarcaLaFilaConFechaFutura() {
+        var resultado = service.previsualizar(encabezado()
+                + ci(4000022) + ",Juan,Perez,2026-11-05,juan@example.org,"
+                + "099111222,,,SOCIO,\n");
+
+        assertEquals(1, resultado.invalidas());
+        assertEquals("La fecha de nacimiento no puede ser futura",
+                resultado.errores().get(0).error());
+    }
+
+    @Test
+    void confirmarNoLlamaAlAltaConTelefonoInvalido() {
+        var resultado = service.confirmar(encabezado()
+                + ci(4000023) + ",Juan,Perez,1990-01-15,juan@example.org,"
+                + "0800 1234,,,SOCIO,\n");
+
+        assertEquals(1, resultado.rechazadas());
+        verifyNoInteractions(altaUsuarioService);
     }
 }

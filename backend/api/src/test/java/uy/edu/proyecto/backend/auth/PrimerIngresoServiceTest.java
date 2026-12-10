@@ -18,6 +18,8 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -263,6 +265,48 @@ class PrimerIngresoServiceTest {
         assertEquals("VALIDACION", error.getCode());
         verify(repository, never()).activarConEnlace(any(), any(), any(), any(), any());
         verifyNoInteractions(passwordEncoder);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abc", "123", "0800 1234", "911234567"})
+    void rechazaTelefonosInvalidosConElMensajeGenerico(String telefono) {
+        ApiException conTelefono1 = assertThrows(
+                ApiException.class,
+                () -> service.completar(new CompletarPrimerIngresoRequest(
+                        "token-valido", "Direccion", telefono, null,
+                        "claveSegura1"))
+        );
+        ApiException conTelefono2 = assertThrows(
+                ApiException.class,
+                () -> service.completar(new CompletarPrimerIngresoRequest(
+                        "token-valido", "Direccion", "099111222", telefono,
+                        "claveSegura1"))
+        );
+
+        for (ApiException error : new ApiException[] {conTelefono1, conTelefono2}) {
+            assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+            assertEquals("VALIDACION", error.getCode());
+            assertEquals("Los datos de activación no son válidos",
+                    error.getMessage());
+        }
+        verify(repository, never()).activarConEnlace(any(), any(), any(), any(), any());
+        verifyNoInteractions(passwordEncoder);
+    }
+
+    @Test
+    void aceptaTelefonoInternacionalConMasYTelefono2Vacio() {
+        when(passwordEncoder.encode("claveSegura1")).thenReturn("hash-password");
+        when(repository.activarConEnlace(any(), any(), any(), any(), any()))
+                .thenReturn(Optional.of(new CuentaActivadaResponse(
+                        12L, "67890127", "Ana", "Perez", "SOCIO", "ACTIVA", true)));
+
+        service.completar(new CompletarPrimerIngresoRequest(
+                "token-valido", "Direccion", "+34 612345678", " ",
+                "claveSegura1"));
+
+        verify(repository).activarConEnlace(
+                TokenHash.sha256("token-valido"), "Direccion",
+                "+34 612345678", null, "hash-password");
     }
 
     @Test

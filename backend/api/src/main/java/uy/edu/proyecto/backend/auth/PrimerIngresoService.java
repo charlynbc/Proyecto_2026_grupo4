@@ -17,6 +17,7 @@ import uy.edu.proyecto.backend.auth.PrimerIngresoRepository.CuentaPendiente;
 import uy.edu.proyecto.backend.exception.ApiException;
 import uy.edu.proyecto.backend.parametro.ParametroService;
 import uy.edu.proyecto.backend.usuario.CiUruguaya;
+import uy.edu.proyecto.backend.usuario.ValidadorTelefono;
 
 @Service
 public class PrimerIngresoService {
@@ -144,6 +145,12 @@ public class PrimerIngresoService {
                 || request.password().length() < parametros.contrasenaLongitudMinima()
                 || request.password().getBytes(StandardCharsets.UTF_8).length
                     > MAX_BCRYPT_PASSWORD_BYTES) {
+            throw validacion("Los datos de activación no son válidos");
+        }
+        // Mismo mensaje generico: no se informa que dato fallo.
+        if (!ValidadorTelefono.esValido(request.telefono1())
+                || (!estaVacio(request.telefono2())
+                    && !ValidadorTelefono.esValido(request.telefono2()))) {
             throw validacion("Los datos de activación no son válidos");
         }
     }

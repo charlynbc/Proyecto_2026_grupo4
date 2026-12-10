@@ -314,4 +314,53 @@ class CargaMasivaUsuariosIT extends BaseIntegracionIT {
         assertTrue(r.json().path("errores").get(0).path("error").asString()
                 .contains("cuenta de socio"));
     }
+
+    private String filaConTelefono(String ci, String telefono1, String telefono2) {
+        return ci + ",Rosa,Melia,1991-04-12,rosa@ejemplo.invalid,"
+                + telefono1 + "," + telefono2 + ",,SOCIO,\n";
+    }
+
+    private String filaConFecha(String ci, String fecha) {
+        return ci + ",Rosa,Melia," + fecha + ",rosa@ejemplo.invalid,"
+                + "099111222,,,SOCIO,\n";
+    }
+
+    @Test
+    void previsualizarMarcaTelefonosYFechasInvalidos() {
+        String csv = ENCABEZADO
+                + filaConTelefono(ci(5000020), "123", "")
+                + filaConTelefono(ci(5000021), "099111222", "0800 1234")
+                + filaConFecha(ci(5000022), "1899-12-31")
+                + filaConFecha(ci(5000023), "2999-01-01")
+                + filaConTelefono(ci(5000024), "+34 612345678", "");
+
+        Respuesta r = postMultipart(PREVISUALIZAR, tokenEmpleado(ciAdmin),
+                "usuarios.csv", csv);
+
+        assertEquals(200, r.estado(), r.cuerpo());
+        assertEquals(4, r.json().path("invalidas").asInt());
+        assertEquals(1, r.json().path("validas").asInt());
+        assertEquals("El teléfono no es válido",
+                r.json().path("errores").get(0).path("error").asString());
+        assertEquals("El teléfono 2 no es válido",
+                r.json().path("errores").get(1).path("error").asString());
+    }
+
+    @Test
+    void confirmarNoCreaCuentasConTelefonoOFechaInvalidos() {
+        String ciTelefono = ci(5000025);
+        String ciFecha = ci(5000026);
+
+        Respuesta r = postMultipart(CONFIRMAR, tokenEmpleado(ciAdmin),
+                "usuarios.csv", ENCABEZADO
+                        + filaConTelefono(ciTelefono, "abc", "")
+                        + filaConFecha(ciFecha, "1899-12-31"));
+
+        assertEquals(200, r.estado(), r.cuerpo());
+        assertEquals(0, r.json().path("importadas").asInt());
+        assertEquals(2, r.json().path("rechazadas").asInt());
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT count(*) FROM cuenta WHERE ci IN (?, ?)",
+                Integer.class, ciTelefono, ciFecha));
+    }
 }

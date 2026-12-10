@@ -1,5 +1,6 @@
 package uy.edu.proyecto.backend.usuario;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -35,6 +36,12 @@ public class UsuarioCsvValidador {
     private static final Pattern CORREO = Pattern.compile(
             "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
     );
+
+    private final Clock clock;
+
+    public UsuarioCsvValidador(Clock clock) {
+        this.clock = clock;
+    }
 
     /** Fila con todos los campos parseados, lista para el alta individual. */
     public record FilaUsuarioParseada(
@@ -118,8 +125,16 @@ public class UsuarioCsvValidador {
                 ci = CiUruguaya.normalizarValida(ciTexto).orElseThrow();
                 try {
                     fechaNacimiento = LocalDate.parse(fechaTexto);
+                    error = FechaNacimiento.mensaje(
+                            FechaNacimiento.validar(fechaNacimiento, clock));
                 } catch (DateTimeParseException exception) {
                     error = "fecha_nacimiento debe tener formato aaaa-mm-dd";
+                }
+                if (error == null && !ValidadorTelefono.esValido(telefono1)) {
+                    error = "El teléfono no es válido";
+                } else if (error == null && !telefono2.isEmpty()
+                        && !ValidadorTelefono.esValido(telefono2)) {
+                    error = "El teléfono 2 no es válido";
                 }
             }
 
