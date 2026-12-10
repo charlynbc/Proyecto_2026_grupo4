@@ -15,24 +15,27 @@ public class SesionRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public void crear(
+    /** Devuelve el id de la sesion creada. */
+    public long crear(
             Long idCuenta,
             String tokenHash,
             OffsetDateTime venceEn
     ) {
-        jdbcTemplate.update(
+        return jdbcTemplate.queryForObject(
                 """
                 INSERT INTO public.sesion
                     (id_cuenta, token_renovacion_hash, vence_en)
                 VALUES (?, ?, ?)
+                RETURNING id_sesion
                 """,
+                Long.class,
                 idCuenta,
                 tokenHash,
                 venceEn
         );
     }
 
-    public Optional<Long> rotar(
+    public Optional<SesionRotada> rotar(
             String hashAnterior,
             String hashNuevo,
             OffsetDateTime nuevaExpiracion
@@ -54,9 +57,12 @@ public class SesionRepository {
                                 AND (c.ultima_reactivacion_en IS NULL
                                      OR s.creada_en > c.ultima_reactivacion_en)
                           )
-                        RETURNING s.id_cuenta
+                        RETURNING s.id_cuenta, s.id_sesion
                         """,
-                        (rs, rowNum) -> rs.getLong("id_cuenta"),
+                        (rs, rowNum) -> new SesionRotada(
+                                rs.getLong("id_cuenta"),
+                                rs.getLong("id_sesion")
+                        ),
                         hashNuevo,
                         nuevaExpiracion,
                         hashAnterior
@@ -104,5 +110,22 @@ public class SesionRepository {
                 """,
                 tokenHash
         );
+    }
+
+    public void revocarPorId(long idSesion, long idCuenta) {
+        jdbcTemplate.update(
+                """
+                UPDATE public.sesion
+                SET revocada_en = CURRENT_TIMESTAMP
+                WHERE id_sesion = ?
+                  AND id_cuenta = ?
+                  AND revocada_en IS NULL
+                """,
+                idSesion,
+                idCuenta
+        );
+    }
+
+    public record SesionRotada(long idCuenta, long idSesion) {
     }
 }

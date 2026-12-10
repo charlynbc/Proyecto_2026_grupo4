@@ -119,22 +119,29 @@ public class CuentaAuthRepository {
         );
     }
 
-    public Optional<Vigencia> buscarVigencia(long idCuenta) {
+    public Optional<Vigencia> buscarVigencia(long idCuenta, long idSesion) {
         return jdbcTemplate.query(
                         """
-                        SELECT rol,
-                               habilitada,
-                               primer_ingreso_completado,
-                               ultima_reactivacion_en AS reactivada_en
-                        FROM public.cuenta
-                        WHERE id_cuenta = ?
+                        SELECT c.rol,
+                               c.habilitada,
+                               c.primer_ingreso_completado,
+                               c.ultima_reactivacion_en AS reactivada_en,
+                               s.id_sesion IS NOT NULL
+                                   AND s.revocada_en IS NULL AS sesion_vigente
+                        FROM public.cuenta c
+                        LEFT JOIN public.sesion s
+                               ON s.id_sesion = ?
+                              AND s.id_cuenta = c.id_cuenta
+                        WHERE c.id_cuenta = ?
                         """,
                         (rs, rowNum) -> new Vigencia(
                                 rs.getString("rol"),
                                 rs.getBoolean("habilitada"),
                                 rs.getBoolean("primer_ingreso_completado"),
-                                rs.getObject("reactivada_en", OffsetDateTime.class)
+                                rs.getObject("reactivada_en", OffsetDateTime.class),
+                                rs.getBoolean("sesion_vigente")
                         ),
+                        idSesion,
                         idCuenta
                 )
                 .stream()
@@ -145,7 +152,8 @@ public class CuentaAuthRepository {
             String rol,
             boolean habilitada,
             boolean primerIngresoCompletado,
-            OffsetDateTime reactivadaEn
+            OffsetDateTime reactivadaEn,
+            boolean sesionVigente
     ) {
     }
 
