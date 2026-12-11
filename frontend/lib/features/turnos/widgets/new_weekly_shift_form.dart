@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/forms/reveal_first_error.dart';
 import '../../../core/utils/ui_date.dart';
 import '../../../core/widgets/ui_date_field.dart';
 import '../../consultorios/providers/clinics_provider.dart';
@@ -125,6 +126,7 @@ class _NewWeeklyShiftFormState extends ConsumerState<NewWeeklyShiftForm> {
     } finally {
       _validatingSubmit = false;
     }
+    if (!formValid) revealFirstError(_formKey);
     if (!formValid ||
         rangeError != null ||
         weekdayError != null ||

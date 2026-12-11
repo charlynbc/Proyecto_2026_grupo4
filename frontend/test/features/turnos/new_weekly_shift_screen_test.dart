@@ -23,6 +23,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../helpers/first_error_view.dart';
 import '../../helpers/load_roboto.dart';
 import '../../helpers/pump_admin.dart';
 import '../../helpers/shift_listing_data.dart';
@@ -876,6 +877,53 @@ void main() {
 
       expect(tester.getRect(button).right, lessThanOrEqualTo(400));
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('primer error a la vista', () {
+    final saveButton = find.widgetWithText(FilledButton, 'Guardar turno');
+
+    testWidgets('con la fecha de fin fuera de la vista, tocar Guardar turno '
+        'la lleva a la vista', (tester) async {
+      // Se completa en una ventana alta (los menús de los desplegables no
+      // entran en una baja) y después se achica la ventana.
+      final harness = await _pump(tester);
+      await _fillValid(tester);
+      await _type(tester, 'field-to', '31/02/2026');
+      tester.view.physicalSize = const Size(900, 500);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      expectAboveView(tester, find.byKey(const Key('field-to')));
+
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expectInView(tester, find.text(_nonexistentDate));
+      expect(harness.repository.createCalls, 0);
+    });
+
+    testWidgets('sin errores, tocar Guardar turno no mueve la vista', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final harness = await _pump(tester, gate: gate);
+      await _fillValid(tester);
+      tester.view.physicalSize = const Size(900, 500);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      final before = mainScrollOffset(tester);
+      expect(before, greaterThan(0));
+
+      await tester.tap(saveButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(harness.repository.createCalls, 1);
+      expect(mainScrollOffset(tester), before);
+      gate.complete();
+      await tester.pumpAndSettle();
     });
   });
 }
