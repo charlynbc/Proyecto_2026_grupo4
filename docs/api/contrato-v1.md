@@ -3118,7 +3118,7 @@ En #53, #55 y #57 los errores por fila viajan en el campo `error` de cada fila d
 | 409 | `LIMITE_TOTAL` | #17 | Ya hay 3 consultas activas. |
 | 409 | `SUPERPOSICION_CONSULTA` | #17 | Se solapa con otra consulta del socio. |
 | 409 | `PASE_NO_VALIDO` | #17 | No hay pase utilizable para la especialidad y la fecha. |
-| 409 | `CONSULTA_NO_AGENDADA` | #20, #31, #38 | La consulta no está en `AGENDADA`. |
+| 409 | `CONSULTA_NO_AGENDADA` | #20, #31, #38, #44 | La consulta no está en `AGENDADA`. |
 | 409 | `CANCELACION_FUERA_DE_PLAZO` | #20, #38, #39, #44 | A menos de 2 horas de la hora del número (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`). En #39 rechaza la operación completa. |
 | 409 | `LLEGADA_YA_REGISTRADA` | #20 | El socio ya registró llegada ese día. |
 
