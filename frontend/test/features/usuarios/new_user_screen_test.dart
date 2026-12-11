@@ -18,6 +18,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../helpers/first_error_view.dart';
 import '../../helpers/load_roboto.dart';
 import '../../helpers/pump_admin.dart';
 
@@ -55,10 +56,12 @@ class _Harness {
 Future<_Harness> _pump(
   WidgetTester tester, {
   UserRepository? repository,
+  Size size = const Size(900, 1800),
 }) async {
   final db = FakeAdminDatabase();
   final router = await pumpAdminScreens(
     tester,
+    size: size,
     initialLocation: kNewUserPath,
     routes: [
       GoRoute(
@@ -1126,6 +1129,50 @@ void main() {
         input: 'marta.example.org',
         message: 'Ingresá un correo válido, por ejemplo nombre@ejemplo.org.',
       );
+    });
+  });
+
+  group('primer error a la vista', () {
+    const emailError =
+        'Ingresá un correo válido, por ejemplo nombre@ejemplo.org.';
+
+    testWidgets('con el correo fuera de la vista, tocar Registrar lo lleva '
+        'a la vista', (tester) async {
+      await _pump(tester, size: const Size(900, 320));
+      await _fill(tester, email: 'marta.example.org');
+      await _chooseRole(tester, 'Funcionario');
+      await tester.ensureVisible(_register);
+      await tester.pumpAndSettle();
+      expectAboveView(tester, _field('Correo electrónico'));
+
+      await tester.tap(_register);
+      await tester.pumpAndSettle();
+
+      expectInView(tester, find.text(emailError));
+    });
+
+    testWidgets('sin errores, tocar Registrar no mueve la vista', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        size: const Size(900, 320),
+        repository: _RejectingUserRepository(
+          const ApiException('No pudimos registrar el usuario.'),
+        ),
+      );
+      await _fill(tester);
+      await _chooseRole(tester, 'Funcionario');
+      await tester.ensureVisible(_register);
+      await tester.pumpAndSettle();
+      final before = mainScrollOffset(tester);
+      expect(before, greaterThan(0));
+
+      await tester.tap(_register);
+      await tester.pumpAndSettle();
+
+      expect(find.text('No pudimos registrar el usuario.'), findsOneWidget);
+      expect(mainScrollOffset(tester), before);
     });
   });
 }
