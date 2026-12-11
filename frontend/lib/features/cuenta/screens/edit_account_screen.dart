@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/forms/email_field_rules.dart';
 import '../../../core/forms/phone_field_rules.dart';
+import '../../../core/forms/reveal_first_error.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/widgets/centered_content.dart';
 import '../models/account.dart';
@@ -131,7 +132,10 @@ class _EditAccountFormState extends ConsumerState<_EditAccountForm> {
       _autovalidate = AutovalidateMode.onUserInteraction;
       _error = null;
     });
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      revealFirstError(_formKey);
+      return;
+    }
     setState(() => _saving = true);
 
     final Account updated;

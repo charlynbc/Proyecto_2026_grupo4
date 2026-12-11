@@ -279,7 +279,7 @@ class _MedicalHistoryScreenState extends ConsumerState<MedicalHistoryScreen> {
             ),
             const SizedBox(height: 24),
             history.when(
-              skipLoadingOnRefresh: history.hasValue,
+              skipLoadingOnRefresh: history.hasValue && !history.hasError,
               skipLoadingOnReload: false,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => _error(error, () {

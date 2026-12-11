@@ -7,6 +7,7 @@ import '../../../core/forms/early_ci_validation.dart';
 import '../../../core/forms/early_field_validation.dart';
 import '../../../core/forms/email_field_rules.dart';
 import '../../../core/forms/phone_field_rules.dart';
+import '../../../core/forms/reveal_first_error.dart';
 import '../../../core/forms/submit_state.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/utils/ui_date.dart' show formatUiDate, parseUiDate;
@@ -247,6 +248,7 @@ class _EditUserFormState extends ConsumerState<EditUserForm> {
       _phone1Validation,
       _phone2Validation,
     ], () => _formKey.currentState?.validate() ?? false);
+    if (!formValid) revealFirstError(_formKey);
     final specialtiesMissing = _isDoctor && _specialtyIds.isEmpty;
     setState(() => _specialtyMissing = specialtiesMissing);
     if (!formValid || specialtiesMissing) return;

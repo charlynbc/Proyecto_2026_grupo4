@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/forms/early_ci_validation.dart';
 import '../../../core/forms/early_field_validation.dart';
 import '../../../core/forms/phone_field_rules.dart';
+import '../../../core/forms/reveal_first_error.dart';
 import '../../../core/forms/submit_state.dart';
 import '../../../core/utils/ui_date.dart';
 import '../../../core/utils/uruguay_time.dart';
@@ -187,6 +188,7 @@ class _NewUserFormState extends ConsumerState<NewUserForm> {
     } finally {
       _validatingSubmit = false;
     }
+    if (!formValid) revealFirstError(_formKey);
     final specialtiesMissing =
         _role == UserRole.medico && _specialtyIds.isEmpty;
     setState(() => _specialtyMissing = specialtiesMissing);

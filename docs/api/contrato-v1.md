@@ -456,7 +456,7 @@ Cambia la contraseña del usuario autenticado. La identidad sale del JWT; el cli
 #### #6 · `GET /api/especialidades`
 
 - **Roles:** cualquier rol autenticado.
-- **RF:** RF-29 (catálogo), y los formularios de RF-08, RF-13, RF-14, RF-17, RF-24 y RF-31. **Diseño:** `EspecialidadDTO`. **Estado:** PROPUESTA.
+- **RF:** RF-29 (catálogo), y los formularios de RF-08, RF-13, RF-14, RF-17, RF-24 y RF-31. **Diseño:** `EspecialidadDTO`. **Estado:** CONFIRMADA (implementada e integrada en `integracion/proyecto-2026-avances`).
 
 Sin parámetros devuelve todas las especialidades, sin paginar, ordenadas por `nombre`.
 **RF-36 implementado:** filtros opcionales `nombre` (contiene texto, sin distinguir mayúsculas ni tildes, máximo 120 caracteres), `requierePase` (`true` o `false`). Orden opcional `orden=nombre` (predeterminado) o `orden=fechaAlta` (ascendente). Se pueden combinar los filtros. Responde `400 VALIDACION` para valores incorrectos; sin filtros conserva exactamente la respuesta original.
@@ -505,7 +505,7 @@ Sin parámetros devuelve todas las especialidades, sin paginar, ordenadas por `n
 #### #8 · `GET /api/consultorios`
 
 - **Roles:** cualquier rol autenticado.
-- **RF:** RF-33 (catálogo) y el formulario de RF-13. **Diseño:** `ConsultorioDTO`. **Estado:** PROPUESTA.
+- **RF:** RF-33 (catálogo) y el formulario de RF-13. **Diseño:** `ConsultorioDTO`. **Estado:** CONFIRMADA (implementada e integrada en `integracion/proyecto-2026-avances`).
 
 Sin parámetros devuelve todos los consultorios, sin paginar, ordenados por `nombre`.
 **RF-37 implementado:** filtros opcionales `nombre` (contiene nombre o número textual, sin distinguir mayúsculas ni tildes, máximo 120 caracteres), `ubicacion` (contiene texto sin distinguir mayúsculas ni tildes, máximo 200 caracteres). Orden opcional `orden=nombre` (predeterminado) o `orden=ubicacion` (ascendente). Los filtros se pueden combinar. Responde `400 VALIDACION` para valores incorrectos; sin filtros conserva la respuesta original.
@@ -1122,7 +1122,7 @@ Sin cuerpo. Pasa la consulta a `CANCELADA_SOCIO`, la conserva en el histórico, 
 |---|---|---|
 | 404 | `NO_ENCONTRADO` | No existe o es de otro socio (P-10). |
 | 409 | `CONSULTA_NO_AGENDADA` | La consulta ya no está en `AGENDADA`. |
-| 409 | `CANCELACION_FUERA_DE_PLAZO` | Faltan menos de 2 horas para la hora del número. |
+| 409 | `CANCELACION_FUERA_DE_PLAZO` | Faltan menos de 2 horas para la hora del número (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`). |
 | 409 | `LLEGADA_YA_REGISTRADA` | El socio ya tiene aviso de llegada ese día (RF-10: "solo si no está presente"). |
 
 <a id="e21"></a>
@@ -1217,8 +1217,8 @@ Devuelve los pases del socio que cumplen las dos condiciones: no vencieron (`ven
 | Status | `code` | Cuándo |
 |---|---|---|
 | 401 | `NO_AUTENTICADO` | Pedido sin token. |
-| 401 | `TOKEN_INVALIDO` | El identificador del token no es un entero positivo. |
-| 401 | sin cuerpo | El servidor rechaza el token: está vencido, o la cuenta ya no está habilitada, no completó el primer ingreso o cambió de rol. La respuesta trae la cabecera `WWW-Authenticate`. |
+| 401 | `TOKEN_INVALIDO` | Comprobación de respaldo: el identificador del token no es un entero positivo. No llega a verse (ver 5.2). |
+| 401 | sin cuerpo | El servidor rechaza el token: está vencido, es de una sesión cerrada o revocada, no trae identificador de sesión, o la cuenta ya no está habilitada, no completó el primer ingreso o cambió de rol. La respuesta trae la cabecera `WWW-Authenticate`. |
 | 403 | `ACCESO_DENEGADO` | El rol no es SOCIO. |
 
 ### 3.6 Funcionario: suspensión, rehabilitación, llegada y agendas
@@ -1772,9 +1772,9 @@ El `contenido` de `HISTORIA_ACTUALIZADA` dice a qué consulta corresponde, con e
 | Status | `code` | Cuándo |
 |---|---|---|
 | 400 | `VALIDACION` | `page` o `size` fuera de los límites de la sección 1.3. |
-| 401 | `NO_AUTENTICADO` | Sesión inexistente o inválida. |
+| 401 | `NO_AUTENTICADO` | Pedido sin token. Un token rechazado recibe `401` sin cuerpo. |
 | 403 | `ACCESO_DENEGADO` | El rol no es socio. |
-| 401 | `TOKEN_INVALIDO` | El token es válido pero su identificador de socio no es un entero positivo (catálogo de la sección 5). |
+| 401 | `TOKEN_INVALIDO` | Comprobación de respaldo: el identificador de socio del token no es un entero positivo. No llega a verse (ver 5.2). |
 
 <a id="e33"></a>
 #### #33 · `POST /api/dispositivos`
@@ -2090,7 +2090,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 #### #44 · `POST /api/funcionario/consultas/{id}/cancelar`
 
 - **Roles:** FUNCIONARIO exclusivamente.
-- **RF:** RF-19. **Estado:** IMPLEMENTADO EN BACKEND, pendiente de validar integración. El cuerpo con `aPedidoDelSocio` y `motivo` está implementado en la rama `feat/rf19-cancelacion-con-motivo`, sobre el despacho genérico de avisos.
+- **RF:** RF-19. **Estado:** CONFIRMADA (implementada e integrada en `integracion/proyecto-2026-avances`). El cuerpo con `aPedidoDelSocio` y `motivo` funciona sobre el despacho genérico de avisos.
 - **Ruta:** `id`, identificador entero positivo de consulta.
 - **Cuerpo** (`CancelacionFuncionarioRequest`, entrada), **opcional**: sin cuerpo se conserva el comportamiento anterior (`aPedidoDelSocio` verdadero).
 
@@ -2103,7 +2103,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 { "aPedidoDelSocio": false, "motivo": "Se rompió el equipo del consultorio" }
 ```
 
-- **Reglas:** debe estar `AGENDADA` y faltar al menos 2 horas para el inicio (el cliente puede apoyarse en el campo `cancelable` de la fila 28 para no ofrecer la acción cuando ya no corresponde; el `409` de esta fila sigue siendo la protección final, porque la hora pasa entre la consulta y el pedido); la cancela el funcionario, registra `cancelada_por` con su ID y deja `CANCELADA_SOCIO` (a pedido del socio, sin motivo) o `CANCELADA_INSTITUCION` con `motivo_cancelacion` (por otro motivo). Un funcionario no puede cancelar una consulta de su propia persona, aunque tenga otra cuenta de socio. Genera notificación `CANCELACION`, que se entrega por el despacho genérico (correo y push, RNF-23) con la especialidad, el médico, la fecha en formato `dd/mm/aaaa` (RNF-20) y la hora de 24 h de la consulta en los dos casos: a pedido del socio, `Tu consulta de Cardiología con Marta Rodríguez del 20/10/2026 a las 09:00 fue cancelada a tu solicitud.`; por otro motivo, `Tu consulta de Cardiología con Marta Rodríguez del 20/10/2026 a las 09:00 fue cancelada por la institución. Motivo: {motivo}`, sin nombrar al funcionario. El pase se libera por estado si continúa vigente y el número vuelve a estar disponible si se cumplen las reglas temporales. El socio ve el motivo en el detalle de su consulta (#19, campo `motivoCancelacion`) y en el texto de la notificación.
+- **Reglas:** debe estar `AGENDADA` y faltar al menos 2 horas para el inicio (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`) (el cliente puede apoyarse en el campo `cancelable` de la fila 28 para no ofrecer la acción cuando ya no corresponde; el `409` de esta fila sigue siendo la protección final, porque la hora pasa entre la consulta y el pedido); la cancela el funcionario, registra `cancelada_por` con su ID y deja `CANCELADA_SOCIO` (a pedido del socio, sin motivo) o `CANCELADA_INSTITUCION` con `motivo_cancelacion` (por otro motivo). Un funcionario no puede cancelar una consulta de su propia persona, aunque tenga otra cuenta de socio. Genera notificación `CANCELACION`, que se entrega por el despacho genérico (correo y push, RNF-23) con la especialidad, el médico, la fecha en formato `dd/mm/aaaa` (RNF-20) y la hora de 24 h de la consulta en los dos casos: a pedido del socio, `Tu consulta de Cardiología con Marta Rodríguez del 20/10/2026 a las 09:00 fue cancelada a tu solicitud.`; por otro motivo, `Tu consulta de Cardiología con Marta Rodríguez del 20/10/2026 a las 09:00 fue cancelada por la institución. Motivo: {motivo}`, sin nombrar al funcionario. El pase se libera por estado si continúa vigente y el número vuelve a estar disponible si se cumplen las reglas temporales. El socio ve el motivo en el detalle de su consulta (#19, campo `motivoCancelacion`) y en el texto de la notificación.
 
 **Respuesta 200** (`estado` es el estado que quedó guardado: `CANCELADA_SOCIO` o `CANCELADA_INSTITUCION`)
 
@@ -2121,12 +2121,13 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 | HTTP | `code` | Causa |
 |---|---|---|
 | 400 | `VALIDACION` | Identificador inválido o no positivo; con `aPedidoDelSocio` en `false`, `motivo` ausente, vacío o de más de 1000 caracteres. |
-| 401 | `NO_AUTENTICADO` | Sesión inexistente o inválida. |
+| 401 | `NO_AUTENTICADO` | Pedido sin token. Un token rechazado recibe `401` sin cuerpo. |
+| 401 | `TOKEN_INVALIDO` | Comprobación de respaldo: el identificador del token no es un entero positivo. No llega a verse (ver 5.2). |
 | 403 | `ACCESO_DENEGADO` | El rol no es funcionario o la cuenta no tiene permiso. |
 | 403 | `CONFLICTO_INTERES` | El funcionario intenta cancelar su propia consulta. |
 | 404 | `NO_ENCONTRADO` | La consulta no existe o su socio no está habilitado. |
 | 409 | `CONSULTA_NO_AGENDADA` | Ya no está agendada. |
-| 409 | `CANCELACION_FUERA_DE_PLAZO` | Faltan menos de 2 horas. |
+| 409 | `CANCELACION_FUERA_DE_PLAZO` | Faltan menos de 2 horas (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`). |
 
 ### 3.11 Médico: cancelación, historia previa, atenciones y pases (RF-27, RF-22, RF-25, RF-26)
 
@@ -2146,7 +2147,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 { "motivo": "Imprevisto de guardia" }
 ```
 
-- **Reglas:** la consulta debe estar `AGENDADA`, pertenecer a un turno del médico autenticado y faltar al menos 2 horas para la hora del número. La consulta pasa a `CANCELADA_INSTITUCION` con `cancelada_por`, `cancelada_en` y `motivo_cancelacion` registrados. El pase utilizado vuelve a estar disponible si conserva su vigencia (RF-09) y el número vuelve a ofrecerse si todavía cumple la anticipación mínima. No suspende la fecha del turno. Genera notificación `CANCELACION` con el motivo. Aplica el conflicto de interés de 3.1.5: el médico no puede cancelar una consulta en la que él mismo es el socio.
+- **Reglas:** la consulta debe estar `AGENDADA`, pertenecer a un turno del médico autenticado y faltar al menos 2 horas para la hora del número (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`). La consulta pasa a `CANCELADA_INSTITUCION` con `cancelada_por`, `cancelada_en` y `motivo_cancelacion` registrados. El pase utilizado vuelve a estar disponible si conserva su vigencia (RF-09) y el número vuelve a ofrecerse si todavía cumple la anticipación mínima. No suspende la fecha del turno. Genera notificación `CANCELACION` con el motivo. Aplica el conflicto de interés de 3.1.5: el médico no puede cancelar una consulta en la que él mismo es el socio.
 
 **Respuesta 200** (`CancelacionDTO`, la misma forma de #20 y #44)
 
@@ -2169,7 +2170,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 | 403 | `CONFLICTO_DE_INTERES` | El médico es el propio socio de la consulta (3.1.5). |
 | 404 | `NO_ENCONTRADO` | La consulta no existe o no es de un turno del médico (P-10). |
 | 409 | `CONSULTA_NO_AGENDADA` | Ya no está agendada. |
-| 409 | `CANCELACION_FUERA_DE_PLAZO` | Faltan menos de 2 horas para la hora del número. |
+| 409 | `CANCELACION_FUERA_DE_PLAZO` | Faltan menos de 2 horas para la hora del número (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`). |
 
 <a id="e39"></a>
 #### #39 · `POST /api/medico/turnos/{id}/cancelar`
@@ -2178,7 +2179,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 - **RF:** RF-27 (cancelación de todo el turno de una fecha). **Diseño:** S25. **Estado:** CONFIRMADA.
 - **Ruta:** `id`, identificador entero positivo del turno (la fecha concreta, como en #29 y #30).
 - **Cuerpo:** igual que #38 (`motivo` obligatorio).
-- **Reglas:** el turno debe ser del médico, estar `ACTIVO` y ser de hoy o una fecha futura. Se verifica la anticipación de 2 horas para **todas** las consultas `AGENDADA` afectadas antes de modificar cualquier dato: si alguna no la cumple, se rechaza la operación completa. En una misma transacción se registra el evento `SUSPENSION` en `turno_evento` con el motivo, la fecha queda `SUSPENDIDO` (deja de ofrecer números, sin afectar las demás fechas del turno semanal) y cada consulta pasa a `CANCELADA_INSTITUCION` con el motivo y el evento asociado. Los pases utilizados se devuelven según RF-09. Cada socio recibe una notificación `SUSPENSION` con el motivo. Rehabilitar la fecha (#25) no restaura las consultas canceladas. Si alguna consulta afectada es del propio médico como socio, se rechaza toda la operación con `CONFLICTO_DE_INTERES`.
+- **Reglas:** el turno debe ser del médico, estar `ACTIVO` y ser de hoy o una fecha futura. Se verifica la anticipación de 2 horas (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`) para **todas** las consultas `AGENDADA` afectadas antes de modificar cualquier dato: si alguna no la cumple, se rechaza la operación completa. En una misma transacción se registra el evento `SUSPENSION` en `turno_evento` con el motivo, la fecha queda `SUSPENDIDO` (deja de ofrecer números, sin afectar las demás fechas del turno semanal) y cada consulta pasa a `CANCELADA_INSTITUCION` con el motivo y el evento asociado. Los pases utilizados se devuelven según RF-09. Cada socio recibe una notificación `SUSPENSION` con el motivo. Rehabilitar la fecha (#25) no restaura las consultas canceladas. Si alguna consulta afectada es del propio médico como socio, se rechaza toda la operación con `CONFLICTO_DE_INTERES`.
 
 **Respuesta 200**
 
@@ -2204,7 +2205,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 | 403 | `CONFLICTO_DE_INTERES` | Una de las consultas afectadas es del propio médico como socio (3.1.5). |
 | 404 | `NO_ENCONTRADO` | El turno no existe o no es del médico (P-10). |
 | 409 | `TURNO_NO_SUSPENDIBLE` | El turno no está activo o es de una fecha pasada. |
-| 409 | `CANCELACION_FUERA_DE_PLAZO` | Alguna consulta afectada está a menos de 2 horas de su hora del número; no se modificó nada. |
+| 409 | `CANCELACION_FUERA_DE_PLAZO` | Alguna consulta afectada está a menos de 2 horas de su hora del número (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`); no se modificó nada. |
 
 <a id="e40"></a>
 #### #40 · `GET /api/medico/pacientes/{socioId}/historia-clinica`
@@ -2387,7 +2388,7 @@ Devuelve los datos de la cuenta del usuario autenticado (identidad del JWT). Sir
 
 `id` es el identificador de la cuenta, el mismo que devuelve `GET /api/usuarios` en cada fila (es el id de la cuenta, no el de la persona). `correoPendiente` es el correo nuevo a la espera de confirmación (ver #47), o `null` si no hay cambio pendiente. `id`, `ci`, `nombre`, `apellido` y `rol` se muestran pero no se editan por esta vía (los corrige el Administrador, RF-38).
 
-**Errores:** `401 NO_AUTENTICADO` / `TOKEN_INVALIDO` sin sesión válida.
+**Errores:** `401 NO_AUTENTICADO` sin token; un token rechazado, `401` sin cuerpo.
 
 <a id="e47"></a>
 #### #47 · `PATCH /api/cuentas/me`
@@ -2763,7 +2764,7 @@ Consulta el detalle completo necesario para precargar la tarjeta de corrección 
 }
 ```
 
-**Errores:** `401 NO_AUTENTICADO` sin sesión válida; `403 ACCESO_DENEGADO` sin rol ADMINISTRADOR; `404 USUARIO_NO_ENCONTRADO` si la cuenta no existe.
+**Errores:** `401 NO_AUTENTICADO` sin token; un token rechazado, `401` sin cuerpo; `403 ACCESO_DENEGADO` sin rol ADMINISTRADOR; `404 USUARIO_NO_ENCONTRADO` si la cuenta no existe.
 
 <a id="e59"></a>
 #### #59 · `PATCH /api/especialidades/{id}`
@@ -2847,7 +2848,8 @@ Al reactivar, `estado` pasa a `ACTIVA` y se completan `ultimaReactivacionEn` y `
 | HTTP | Código | Motivo |
 |---|---|---|
 | 400 | `VALIDACION` | El identificador pertenece a una cuenta SOCIO. |
-| 401 | `TOKEN_INVALIDO` / `NO_AUTENTICADO` | Token o sesión inválidos. |
+| 401 | `NO_AUTENTICADO` | Pedido sin token. Un token rechazado recibe `401` sin cuerpo. |
+| 401 | `TOKEN_INVALIDO` | Comprobación de respaldo: el identificador del token no es un entero positivo. No llega a verse (ver 5.2). |
 | 403 | `ACCESO_DENEGADO` | El usuario no tiene rol ADMINISTRADOR. |
 | 404 | `USUARIO_NO_ENCONTRADO` | No existe la cuenta. |
 | 409 | `AUTO_INACTIVACION_NO_PERMITIDA` | La cuenta indicada es la del propio administrador autenticado: no puede inactivar ni reactivar su propia cuenta. |
@@ -3116,8 +3118,8 @@ En #53, #55 y #57 los errores por fila viajan en el campo `error` de cada fila d
 | 409 | `LIMITE_TOTAL` | #17 | Ya hay 3 consultas activas. |
 | 409 | `SUPERPOSICION_CONSULTA` | #17 | Se solapa con otra consulta del socio. |
 | 409 | `PASE_NO_VALIDO` | #17 | No hay pase utilizable para la especialidad y la fecha. |
-| 409 | `CONSULTA_NO_AGENDADA` | #20, #31, #38 | La consulta no está en `AGENDADA`. |
-| 409 | `CANCELACION_FUERA_DE_PLAZO` | #20, #38, #39 | A menos de 2 horas de la hora del número. En #39 rechaza la operación completa. |
+| 409 | `CONSULTA_NO_AGENDADA` | #20, #31, #38, #44 | La consulta no está en `AGENDADA`. |
+| 409 | `CANCELACION_FUERA_DE_PLAZO` | #20, #38, #39, #44 | A menos de 2 horas de la hora del número (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`). En #39 rechaza la operación completa. |
 | 409 | `LLEGADA_YA_REGISTRADA` | #20 | El socio ya registró llegada ese día. |
 
 ### 5.7 Códigos de llegada y atención
@@ -3208,7 +3210,7 @@ Los datos de ejemplo de los mockups (13/10/2026, "Dra. Apellido", "12 · Piso 2"
 #### 6.1.10 Consultar estadísticas (imagen 7) · RF-39, RF-40, RF-41
 
 - **Se ve:** tres pestañas "Demanda por especialidad", "Utilización por turno" y "Consultas por estado" (esta última activa). "Desde" y "Hasta" (01/10/2026 y 31/10/2026), botón "Consultar" y "Por defecto: mes en curso". Dos tarjetas: "Consultas del período (por fecha de consulta)" con el total, y "Tasa de cancelación por el socio" con un porcentaje y "Sin datos si el total es cero". Gráfico de barras "Consultas por estado" con los siete estados (Agendada, Atendida, Cancelada por el socio, Cancelada por la institución, No asistió, No atendida, No se presentó a la consulta) y su cantidad. Pie: "Las cifras son de ejemplo. Operaciones largas: se informa «Calculando…» mientras se genera el resultado."
-- **Endpoints:** pestaña "Demanda por especialidad" → #34; "Utilización por turno" → #35; "Consultas por estado" → #36 (`total`, `tasaCancelacionSocio`, `porEstado`). Las fechas se envían como `fechaDesde` y `fechaHasta`; la respuesta devuelve `desde` y `hasta`, que sirven para llenar los campos cuando el usuario no los tocó.
+- **Endpoints:** pestaña "Demanda por especialidad" → #34; "Utilización por turno" → #35; "Consultas por estado" → #36 (`totalConsultas`, `porcentajeCancelacion`, `estados`). Las fechas se envían como `desde` y `hasta`; la respuesta devuelve `desde` y `hasta`, que sirven para llenar los campos cuando el usuario no los tocó.
 - **Coincide con el contrato:** los siete estados, "Sin datos" como `null` y el mes en curso por defecto. "Calculando…" lo muestra el cliente mientras espera (RNF-16).
 - **Sin mockup:** el contenido de las dos primeras pestañas no está dibujado; el contrato de #34 y #35 se apoya solo en RF-39, RF-40, S20 y S21 (P-13).
 

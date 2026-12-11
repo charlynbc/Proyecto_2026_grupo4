@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../helpers/first_error_view.dart';
 import '../../helpers/load_roboto.dart';
 import '../../helpers/pump_admin.dart';
 import 'account_test_support.dart';
@@ -447,5 +448,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(_value(tester, 'address'), 'Av. 18 de Julio 1234, Montevideo');
     expect(repo.calls, 2);
+  });
+
+  group('primer error a la vista (320 x 480, texto al doble)', () {
+    void doubleText(WidgetTester tester) {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    }
+
+    testWidgets('con la dirección fuera de la vista, Guardar lleva su '
+        'error a la vista', (tester) async {
+      doubleText(tester);
+      final repo = _EditRepository();
+      await _pump(tester, repo, size: const Size(320, 480));
+      await _enter(tester, 'address', '');
+      await tester.ensureVisible(_save);
+      await tester.pumpAndSettle();
+      expectAboveView(tester, _field('address'));
+
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+
+      expectInView(tester, find.text('Ingresá tu dirección.'));
+      expect(repo.updates, isEmpty);
+    });
+
+    testWidgets('sin errores, tocar Guardar no mueve la vista', (tester) async {
+      doubleText(tester);
+      final repo = _EditRepository()..saveGate = Completer<void>();
+      await _pump(tester, repo, size: const Size(320, 480));
+      await _enter(tester, 'address', 'Av. Brasil 2020');
+      await tester.ensureVisible(_save);
+      await tester.pumpAndSettle();
+      final before = mainScrollOffset(tester);
+      expect(before, greaterThan(0));
+
+      await tester.tap(_save);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(repo.updates, hasLength(1));
+      expect(mainScrollOffset(tester), before);
+      repo.saveGate!.complete();
+      await tester.pumpAndSettle();
+    });
   });
 }

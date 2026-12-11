@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../helpers/first_error_view.dart';
 import '../../helpers/load_roboto.dart';
 import '../../helpers/pump_admin.dart';
 
@@ -610,6 +611,51 @@ void main() {
 
       expect(find.byKey(const Key('edit-user-ci-error')), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('primer error a la vista', () {
+    const emailError =
+        'Ingresá un correo válido, por ejemplo nombre@ejemplo.org.';
+
+    testWidgets('con el correo fuera de la vista, tocar Guardar lo lleva a '
+        'la vista', (tester) async {
+      final h = await _pump(tester, 2, size: const Size(900, 320));
+      await _enter(tester, 'Correo electrónico', 'bruno.example.org');
+      await tester.ensureVisible(_save);
+      await tester.pumpAndSettle();
+      expectAboveView(tester, _field('Correo electrónico'));
+
+      await tester.tap(_save);
+      await tester.pumpAndSettle();
+
+      expectInView(tester, find.text(emailError));
+      expect(h.repository.corrected, isEmpty);
+    });
+
+    testWidgets('sin errores, tocar Guardar no mueve la vista', (tester) async {
+      final db = FakeAdminDatabase();
+      final repository = _Recording(db)..correctGate = Completer<void>();
+      final h = await _pump(
+        tester,
+        2,
+        size: const Size(900, 320),
+        repository: repository,
+      );
+      await _enter(tester, 'Nombre', 'Bruno Martín');
+      await tester.ensureVisible(_save);
+      await tester.pumpAndSettle();
+      final before = mainScrollOffset(tester);
+      expect(before, greaterThan(0));
+
+      await tester.tap(_save);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(h.repository.corrected, hasLength(1));
+      expect(mainScrollOffset(tester), before);
+      repository.correctGate!.complete();
+      await tester.pumpAndSettle();
     });
   });
 }

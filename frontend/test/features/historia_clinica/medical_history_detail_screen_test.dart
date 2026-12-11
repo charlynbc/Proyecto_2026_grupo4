@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/app_lifecycle.dart';
 import '../../helpers/load_roboto.dart';
 
 /// Sesión de prueba sin login, renovación ni bootstrap.
@@ -424,4 +425,44 @@ void main() {
     expect(find.text('Control de evolución'), findsNothing);
     expect(find.text('Reposo durante tres días'), findsNothing);
   });
+
+  testWidgets(
+    'Reintentar tras un error con la atención ya cargada muestra la carga y '
+    'no el aviso de error',
+    (tester) async {
+      const failure = 'No pudimos cargar esta atención.';
+      final repository = _DetailRepository((_) async => _entry());
+      await _pump(tester, repository);
+      expect(find.text('gripe'), findsOneWidget);
+
+      // El pedido siguiente (al volver a la app) falla: Riverpod deja el
+      // error junto con la atención anterior.
+      repository.response = (_) async => throw const ApiException(failure);
+      backgroundAndReturn(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(failure), findsOneWidget);
+      expect(repository.requestedIds, [10, 10]);
+
+      final pending = Completer<MedicalHistoryEntry>();
+      repository.response = (_) => pending.future;
+      final retry = find.widgetWithText(OutlinedButton, 'Reintentar');
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(const Duration(milliseconds: 1));
+
+      expect(repository.requestedIds, [10, 10, 10]);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text(failure), findsNothing);
+      expect(find.text('gripe'), findsNothing);
+
+      pending.complete(_entry(condition: 'Control cardiovascular'));
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text(failure), findsNothing);
+      expect(find.text('Control cardiovascular'), findsOneWidget);
+    },
+  );
 }
