@@ -456,7 +456,7 @@ Cambia la contraseña del usuario autenticado. La identidad sale del JWT; el cli
 #### #6 · `GET /api/especialidades`
 
 - **Roles:** cualquier rol autenticado.
-- **RF:** RF-29 (catálogo), y los formularios de RF-08, RF-13, RF-14, RF-17, RF-24 y RF-31. **Diseño:** `EspecialidadDTO`. **Estado:** PROPUESTA.
+- **RF:** RF-29 (catálogo), y los formularios de RF-08, RF-13, RF-14, RF-17, RF-24 y RF-31. **Diseño:** `EspecialidadDTO`. **Estado:** CONFIRMADA (implementada e integrada en `integracion/proyecto-2026-avances`).
 
 Sin parámetros devuelve todas las especialidades, sin paginar, ordenadas por `nombre`.
 **RF-36 implementado:** filtros opcionales `nombre` (contiene texto, sin distinguir mayúsculas ni tildes, máximo 120 caracteres), `requierePase` (`true` o `false`). Orden opcional `orden=nombre` (predeterminado) o `orden=fechaAlta` (ascendente). Se pueden combinar los filtros. Responde `400 VALIDACION` para valores incorrectos; sin filtros conserva exactamente la respuesta original.
@@ -505,7 +505,7 @@ Sin parámetros devuelve todas las especialidades, sin paginar, ordenadas por `n
 #### #8 · `GET /api/consultorios`
 
 - **Roles:** cualquier rol autenticado.
-- **RF:** RF-33 (catálogo) y el formulario de RF-13. **Diseño:** `ConsultorioDTO`. **Estado:** PROPUESTA.
+- **RF:** RF-33 (catálogo) y el formulario de RF-13. **Diseño:** `ConsultorioDTO`. **Estado:** CONFIRMADA (implementada e integrada en `integracion/proyecto-2026-avances`).
 
 Sin parámetros devuelve todos los consultorios, sin paginar, ordenados por `nombre`.
 **RF-37 implementado:** filtros opcionales `nombre` (contiene nombre o número textual, sin distinguir mayúsculas ni tildes, máximo 120 caracteres), `ubicacion` (contiene texto sin distinguir mayúsculas ni tildes, máximo 200 caracteres). Orden opcional `orden=nombre` (predeterminado) o `orden=ubicacion` (ascendente). Los filtros se pueden combinar. Responde `400 VALIDACION` para valores incorrectos; sin filtros conserva la respuesta original.
