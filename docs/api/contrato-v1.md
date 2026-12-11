@@ -1217,8 +1217,8 @@ Devuelve los pases del socio que cumplen las dos condiciones: no vencieron (`ven
 | Status | `code` | Cuándo |
 |---|---|---|
 | 401 | `NO_AUTENTICADO` | Pedido sin token. |
-| 401 | `TOKEN_INVALIDO` | El identificador del token no es un entero positivo. |
-| 401 | sin cuerpo | El servidor rechaza el token: está vencido, o la cuenta ya no está habilitada, no completó el primer ingreso o cambió de rol. La respuesta trae la cabecera `WWW-Authenticate`. |
+| 401 | `TOKEN_INVALIDO` | Comprobación de respaldo: el identificador del token no es un entero positivo. No llega a verse (ver 5.2). |
+| 401 | sin cuerpo | El servidor rechaza el token: está vencido, es de una sesión cerrada o revocada, no trae identificador de sesión, o la cuenta ya no está habilitada, no completó el primer ingreso o cambió de rol. La respuesta trae la cabecera `WWW-Authenticate`. |
 | 403 | `ACCESO_DENEGADO` | El rol no es SOCIO. |
 
 ### 3.6 Funcionario: suspensión, rehabilitación, llegada y agendas
@@ -1772,9 +1772,9 @@ El `contenido` de `HISTORIA_ACTUALIZADA` dice a qué consulta corresponde, con e
 | Status | `code` | Cuándo |
 |---|---|---|
 | 400 | `VALIDACION` | `page` o `size` fuera de los límites de la sección 1.3. |
-| 401 | `NO_AUTENTICADO` | Sesión inexistente o inválida. |
+| 401 | `NO_AUTENTICADO` | Pedido sin token. Un token rechazado recibe `401` sin cuerpo. |
 | 403 | `ACCESO_DENEGADO` | El rol no es socio. |
-| 401 | `TOKEN_INVALIDO` | El token es válido pero su identificador de socio no es un entero positivo (catálogo de la sección 5). |
+| 401 | `TOKEN_INVALIDO` | Comprobación de respaldo: el identificador de socio del token no es un entero positivo. No llega a verse (ver 5.2). |
 
 <a id="e33"></a>
 #### #33 · `POST /api/dispositivos`
@@ -2121,7 +2121,8 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 | HTTP | `code` | Causa |
 |---|---|---|
 | 400 | `VALIDACION` | Identificador inválido o no positivo; con `aPedidoDelSocio` en `false`, `motivo` ausente, vacío o de más de 1000 caracteres. |
-| 401 | `NO_AUTENTICADO` | Sesión inexistente o inválida. |
+| 401 | `NO_AUTENTICADO` | Pedido sin token. Un token rechazado recibe `401` sin cuerpo. |
+| 401 | `TOKEN_INVALIDO` | Comprobación de respaldo: el identificador del token no es un entero positivo. No llega a verse (ver 5.2). |
 | 403 | `ACCESO_DENEGADO` | El rol no es funcionario o la cuenta no tiene permiso. |
 | 403 | `CONFLICTO_INTERES` | El funcionario intenta cancelar su propia consulta. |
 | 404 | `NO_ENCONTRADO` | La consulta no existe o su socio no está habilitado. |
@@ -2387,7 +2388,7 @@ Devuelve los datos de la cuenta del usuario autenticado (identidad del JWT). Sir
 
 `id` es el identificador de la cuenta, el mismo que devuelve `GET /api/usuarios` en cada fila (es el id de la cuenta, no el de la persona). `correoPendiente` es el correo nuevo a la espera de confirmación (ver #47), o `null` si no hay cambio pendiente. `id`, `ci`, `nombre`, `apellido` y `rol` se muestran pero no se editan por esta vía (los corrige el Administrador, RF-38).
 
-**Errores:** `401 NO_AUTENTICADO` / `TOKEN_INVALIDO` sin sesión válida.
+**Errores:** `401 NO_AUTENTICADO` sin token; un token rechazado, `401` sin cuerpo.
 
 <a id="e47"></a>
 #### #47 · `PATCH /api/cuentas/me`
@@ -2763,7 +2764,7 @@ Consulta el detalle completo necesario para precargar la tarjeta de corrección 
 }
 ```
 
-**Errores:** `401 NO_AUTENTICADO` sin sesión válida; `403 ACCESO_DENEGADO` sin rol ADMINISTRADOR; `404 USUARIO_NO_ENCONTRADO` si la cuenta no existe.
+**Errores:** `401 NO_AUTENTICADO` sin token; un token rechazado, `401` sin cuerpo; `403 ACCESO_DENEGADO` sin rol ADMINISTRADOR; `404 USUARIO_NO_ENCONTRADO` si la cuenta no existe.
 
 <a id="e59"></a>
 #### #59 · `PATCH /api/especialidades/{id}`
@@ -2847,7 +2848,8 @@ Al reactivar, `estado` pasa a `ACTIVA` y se completan `ultimaReactivacionEn` y `
 | HTTP | Código | Motivo |
 |---|---|---|
 | 400 | `VALIDACION` | El identificador pertenece a una cuenta SOCIO. |
-| 401 | `TOKEN_INVALIDO` / `NO_AUTENTICADO` | Token o sesión inválidos. |
+| 401 | `NO_AUTENTICADO` | Pedido sin token. Un token rechazado recibe `401` sin cuerpo. |
+| 401 | `TOKEN_INVALIDO` | Comprobación de respaldo: el identificador del token no es un entero positivo. No llega a verse (ver 5.2). |
 | 403 | `ACCESO_DENEGADO` | El usuario no tiene rol ADMINISTRADOR. |
 | 404 | `USUARIO_NO_ENCONTRADO` | No existe la cuenta. |
 | 409 | `AUTO_INACTIVACION_NO_PERMITIDA` | La cuenta indicada es la del propio administrador autenticado: no puede inactivar ni reactivar su propia cuenta. |
