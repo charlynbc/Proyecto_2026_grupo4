@@ -2103,7 +2103,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 { "aPedidoDelSocio": false, "motivo": "Se rompió el equipo del consultorio" }
 ```
 
-- **Reglas:** debe estar `AGENDADA` y faltar al menos 2 horas para el inicio (el cliente puede apoyarse en el campo `cancelable` de la fila 28 para no ofrecer la acción cuando ya no corresponde; el `409` de esta fila sigue siendo la protección final, porque la hora pasa entre la consulta y el pedido); la cancela el funcionario, registra `cancelada_por` con su ID y deja `CANCELADA_SOCIO` (a pedido del socio, sin motivo) o `CANCELADA_INSTITUCION` con `motivo_cancelacion` (por otro motivo). Un funcionario no puede cancelar una consulta de su propia persona, aunque tenga otra cuenta de socio. Genera notificación `CANCELACION`, que se entrega por el despacho genérico (correo y push, RNF-23) con la especialidad, el médico, la fecha en formato `dd/mm/aaaa` (RNF-20) y la hora de 24 h de la consulta en los dos casos: a pedido del socio, `Tu consulta de Cardiología con Marta Rodríguez del 20/10/2026 a las 09:00 fue cancelada a tu solicitud.`; por otro motivo, `Tu consulta de Cardiología con Marta Rodríguez del 20/10/2026 a las 09:00 fue cancelada por la institución. Motivo: {motivo}`, sin nombrar al funcionario. El pase se libera por estado si continúa vigente y el número vuelve a estar disponible si se cumplen las reglas temporales. El socio ve el motivo en el detalle de su consulta (#19, campo `motivoCancelacion`) y en el texto de la notificación.
+- **Reglas:** debe estar `AGENDADA` y faltar al menos 2 horas para el inicio (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`) (el cliente puede apoyarse en el campo `cancelable` de la fila 28 para no ofrecer la acción cuando ya no corresponde; el `409` de esta fila sigue siendo la protección final, porque la hora pasa entre la consulta y el pedido); la cancela el funcionario, registra `cancelada_por` con su ID y deja `CANCELADA_SOCIO` (a pedido del socio, sin motivo) o `CANCELADA_INSTITUCION` con `motivo_cancelacion` (por otro motivo). Un funcionario no puede cancelar una consulta de su propia persona, aunque tenga otra cuenta de socio. Genera notificación `CANCELACION`, que se entrega por el despacho genérico (correo y push, RNF-23) con la especialidad, el médico, la fecha en formato `dd/mm/aaaa` (RNF-20) y la hora de 24 h de la consulta en los dos casos: a pedido del socio, `Tu consulta de Cardiología con Marta Rodríguez del 20/10/2026 a las 09:00 fue cancelada a tu solicitud.`; por otro motivo, `Tu consulta de Cardiología con Marta Rodríguez del 20/10/2026 a las 09:00 fue cancelada por la institución. Motivo: {motivo}`, sin nombrar al funcionario. El pase se libera por estado si continúa vigente y el número vuelve a estar disponible si se cumplen las reglas temporales. El socio ve el motivo en el detalle de su consulta (#19, campo `motivoCancelacion`) y en el texto de la notificación.
 
 **Respuesta 200** (`estado` es el estado que quedó guardado: `CANCELADA_SOCIO` o `CANCELADA_INSTITUCION`)
 
@@ -2147,7 +2147,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 { "motivo": "Imprevisto de guardia" }
 ```
 
-- **Reglas:** la consulta debe estar `AGENDADA`, pertenecer a un turno del médico autenticado y faltar al menos 2 horas para la hora del número. La consulta pasa a `CANCELADA_INSTITUCION` con `cancelada_por`, `cancelada_en` y `motivo_cancelacion` registrados. El pase utilizado vuelve a estar disponible si conserva su vigencia (RF-09) y el número vuelve a ofrecerse si todavía cumple la anticipación mínima. No suspende la fecha del turno. Genera notificación `CANCELACION` con el motivo. Aplica el conflicto de interés de 3.1.5: el médico no puede cancelar una consulta en la que él mismo es el socio.
+- **Reglas:** la consulta debe estar `AGENDADA`, pertenecer a un turno del médico autenticado y faltar al menos 2 horas para la hora del número (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`). La consulta pasa a `CANCELADA_INSTITUCION` con `cancelada_por`, `cancelada_en` y `motivo_cancelacion` registrados. El pase utilizado vuelve a estar disponible si conserva su vigencia (RF-09) y el número vuelve a ofrecerse si todavía cumple la anticipación mínima. No suspende la fecha del turno. Genera notificación `CANCELACION` con el motivo. Aplica el conflicto de interés de 3.1.5: el médico no puede cancelar una consulta en la que él mismo es el socio.
 
 **Respuesta 200** (`CancelacionDTO`, la misma forma de #20 y #44)
 
@@ -2170,7 +2170,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 | 403 | `CONFLICTO_DE_INTERES` | El médico es el propio socio de la consulta (3.1.5). |
 | 404 | `NO_ENCONTRADO` | La consulta no existe o no es de un turno del médico (P-10). |
 | 409 | `CONSULTA_NO_AGENDADA` | Ya no está agendada. |
-| 409 | `CANCELACION_FUERA_DE_PLAZO` | Faltan menos de 2 horas para la hora del número. |
+| 409 | `CANCELACION_FUERA_DE_PLAZO` | Faltan menos de 2 horas para la hora del número (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`). |
 
 <a id="e39"></a>
 #### #39 · `POST /api/medico/turnos/{id}/cancelar`
@@ -2179,7 +2179,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 - **RF:** RF-27 (cancelación de todo el turno de una fecha). **Diseño:** S25. **Estado:** CONFIRMADA.
 - **Ruta:** `id`, identificador entero positivo del turno (la fecha concreta, como en #29 y #30).
 - **Cuerpo:** igual que #38 (`motivo` obligatorio).
-- **Reglas:** el turno debe ser del médico, estar `ACTIVO` y ser de hoy o una fecha futura. Se verifica la anticipación de 2 horas para **todas** las consultas `AGENDADA` afectadas antes de modificar cualquier dato: si alguna no la cumple, se rechaza la operación completa. En una misma transacción se registra el evento `SUSPENSION` en `turno_evento` con el motivo, la fecha queda `SUSPENDIDO` (deja de ofrecer números, sin afectar las demás fechas del turno semanal) y cada consulta pasa a `CANCELADA_INSTITUCION` con el motivo y el evento asociado. Los pases utilizados se devuelven según RF-09. Cada socio recibe una notificación `SUSPENSION` con el motivo. Rehabilitar la fecha (#25) no restaura las consultas canceladas. Si alguna consulta afectada es del propio médico como socio, se rechaza toda la operación con `CONFLICTO_DE_INTERES`.
+- **Reglas:** el turno debe ser del médico, estar `ACTIVO` y ser de hoy o una fecha futura. Se verifica la anticipación de 2 horas (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`) para **todas** las consultas `AGENDADA` afectadas antes de modificar cualquier dato: si alguna no la cumple, se rechaza la operación completa. En una misma transacción se registra el evento `SUSPENSION` en `turno_evento` con el motivo, la fecha queda `SUSPENDIDO` (deja de ofrecer números, sin afectar las demás fechas del turno semanal) y cada consulta pasa a `CANCELADA_INSTITUCION` con el motivo y el evento asociado. Los pases utilizados se devuelven según RF-09. Cada socio recibe una notificación `SUSPENSION` con el motivo. Rehabilitar la fecha (#25) no restaura las consultas canceladas. Si alguna consulta afectada es del propio médico como socio, se rechaza toda la operación con `CONFLICTO_DE_INTERES`.
 
 **Respuesta 200**
 
@@ -2205,7 +2205,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 | 403 | `CONFLICTO_DE_INTERES` | Una de las consultas afectadas es del propio médico como socio (3.1.5). |
 | 404 | `NO_ENCONTRADO` | El turno no existe o no es del médico (P-10). |
 | 409 | `TURNO_NO_SUSPENDIBLE` | El turno no está activo o es de una fecha pasada. |
-| 409 | `CANCELACION_FUERA_DE_PLAZO` | Alguna consulta afectada está a menos de 2 horas de su hora del número; no se modificó nada. |
+| 409 | `CANCELACION_FUERA_DE_PLAZO` | Alguna consulta afectada está a menos de 2 horas de su hora del número (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`); no se modificó nada. |
 
 <a id="e40"></a>
 #### #40 · `GET /api/medico/pacientes/{socioId}/historia-clinica`
@@ -3119,7 +3119,7 @@ En #53, #55 y #57 los errores por fila viajan en el campo `error` de cada fila d
 | 409 | `SUPERPOSICION_CONSULTA` | #17 | Se solapa con otra consulta del socio. |
 | 409 | `PASE_NO_VALIDO` | #17 | No hay pase utilizable para la especialidad y la fecha. |
 | 409 | `CONSULTA_NO_AGENDADA` | #20, #31, #38 | La consulta no está en `AGENDADA`. |
-| 409 | `CANCELACION_FUERA_DE_PLAZO` | #20, #38, #39 | A menos de 2 horas de la hora del número. En #39 rechaza la operación completa. |
+| 409 | `CANCELACION_FUERA_DE_PLAZO` | #20, #38, #39 | A menos de 2 horas de la hora del número (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`). En #39 rechaza la operación completa. |
 | 409 | `LLEGADA_YA_REGISTRADA` | #20 | El socio ya registró llegada ese día. |
 
 ### 5.7 Códigos de llegada y atención
