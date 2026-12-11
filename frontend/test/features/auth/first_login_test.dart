@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:agenda_medica/features/auth/models/access_type.dart';
 import 'package:agenda_medica/features/auth/models/activation_contact.dart';
 import 'package:agenda_medica/features/auth/providers/first_login_link_check_provider.dart';
@@ -10,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/first_error_view.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/load_roboto.dart';
 
@@ -67,6 +70,29 @@ const _savedContact = ActivationContact(
   phone2: '098333444',
   address: 'Av. Italia 1234',
 );
+
+/// Una activación que queda en curso: la pantalla sigue a la vista.
+class _PendingFirstLogin implements FirstLoginRepository {
+  int activateCalls = 0;
+
+  @override
+  Future<void> requestLink({
+    required String ci,
+    required AccessType access,
+  }) async {}
+
+  @override
+  Future<AccessType> activate({
+    required String token,
+    required String address,
+    required String phone1,
+    String? phone2,
+    required String password,
+  }) {
+    activateCalls++;
+    return Completer<AccessType>().future;
+  }
+}
 
 Finder get _fields => find.byType(TextFormField);
 
@@ -499,6 +525,56 @@ void main() {
       );
 
       expect(find.byType(SegmentedButton<AccessType>), findsNothing);
+    });
+  });
+
+  group('primer error a la vista', () {
+    testWidgets('con el teléfono 1 fuera de la vista, tocar Activar cuenta '
+        'lleva su error a la vista', (tester) async {
+      final repo = RecordingFirstLoginRepository();
+      await _openActivation(tester, repo: repo);
+      await _fill(tester, phone1: '');
+      tester.view.physicalSize = const Size(320, 260);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_activate);
+      await tester.pumpAndSettle();
+      expectAboveView(tester, _fields.at(1), top: 0);
+
+      await tester.tap(_activate);
+      await tester.pumpAndSettle();
+
+      expectInView(tester, find.text('Ingresá un teléfono.'), top: 0);
+      expect(repo.activations, isEmpty);
+    });
+
+    testWidgets('sin errores, tocar Activar cuenta no mueve la vista', (
+      tester,
+    ) async {
+      final repo = _PendingFirstLogin();
+      final container = await pumpApp(
+        tester,
+        firstLogin: repo,
+        overrides: [
+          firstLoginLinkRepositoryProvider.overrideWith(
+            (ref) async => _LinkStub(null),
+          ),
+        ],
+      );
+      await goTo(tester, container, '/primer-ingreso?token=abc123');
+      await _fill(tester);
+      tester.view.physicalSize = const Size(320, 260);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_activate);
+      await tester.pumpAndSettle();
+      final before = mainScrollOffset(tester);
+      expect(before, greaterThan(0));
+
+      await tester.tap(_activate);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(repo.activateCalls, 1);
+      expect(mainScrollOffset(tester), before);
     });
   });
 }

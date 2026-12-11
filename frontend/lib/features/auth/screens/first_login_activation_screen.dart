@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/forms/reveal_first_error.dart';
 import '../models/activation_contact.dart';
 import '../providers/first_login_controllers.dart';
 import '../providers/first_login_link_check_provider.dart';
@@ -82,7 +83,10 @@ class _FirstLoginActivationScreenState
 
   Future<void> _submit() async {
     setState(() => _autovalidate = AutovalidateMode.onUserInteraction);
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      revealFirstError(_formKey);
+      return;
+    }
     final phone2 = _phone2Controller.text.trim();
     await ref
         .read(firstLoginActivationControllerProvider.notifier)
