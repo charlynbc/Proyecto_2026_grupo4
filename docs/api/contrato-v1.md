@@ -2090,7 +2090,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 #### #44 · `POST /api/funcionario/consultas/{id}/cancelar`
 
 - **Roles:** FUNCIONARIO exclusivamente.
-- **RF:** RF-19. **Estado:** IMPLEMENTADO EN BACKEND, pendiente de validar integración. El cuerpo con `aPedidoDelSocio` y `motivo` está implementado en la rama `feat/rf19-cancelacion-con-motivo`, sobre el despacho genérico de avisos.
+- **RF:** RF-19. **Estado:** CONFIRMADA (implementada e integrada en `integracion/proyecto-2026-avances`). El cuerpo con `aPedidoDelSocio` y `motivo` funciona sobre el despacho genérico de avisos.
 - **Ruta:** `id`, identificador entero positivo de consulta.
 - **Cuerpo** (`CancelacionFuncionarioRequest`, entrada), **opcional**: sin cuerpo se conserva el comportamiento anterior (`aPedidoDelSocio` verdadero).
 
