@@ -87,6 +87,7 @@ Future<ProviderContainer> _pumpDetail(
   String path = '/socio/cartelera/42',
   double width = 1280,
   double scale = 1,
+  DateTime Function()? clock,
 }) async {
   tester.view.physicalSize = Size(width, 1000);
   tester.view.devicePixelRatio = 1;
@@ -94,6 +95,7 @@ Future<ProviderContainer> _pumpDetail(
   final container = ProviderContainer(
     overrides: [
       useFakesProvider.overrideWithValue(true),
+      if (clock != null) announcementClockProvider.overrideWithValue(clock),
       sessionProvider.overrideWith(_Session.new),
       accountRepositoryProvider.overrideWith(
         (ref) async => RecordingAccountRepository(),
@@ -448,16 +450,72 @@ void main() {
     }
   });
 
-  testWidgets('volver a resumed antes de 55 minutos no vuelve a pedir el '
-      'detalle', (tester) async {
-    final repo = _News();
-    await _pumpDetail(tester, repo);
-    expect(repo.calls, [42]);
+  // Las URL de las imágenes vencen a la hora y el detalle las renueva al
+  // volver a la app si pasaron 55 minutos desde la carga. El reloj de las
+  // pruebas se mueve a mano desde la hora de carga.
+  group('renovación de las URL a los 55 minutos', () {
+    final loadedAt = DateTime.utc(2026, 11, 3, 15);
+    var now = loadedAt;
 
-    backgroundAndReturn(tester);
-    await tester.pump();
-    await tester.pump();
+    Future<_News> open(WidgetTester tester) async {
+      now = loadedAt;
+      final repo = _News();
+      await _pumpDetail(tester, repo, clock: () => now);
+      expect(repo.calls, [42]);
+      return repo;
+    }
 
-    expect(repo.calls, [42]);
+    Future<void> returnToApp(WidgetTester tester) async {
+      backgroundAndReturn(tester);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('volver a los 54 min 59 s no vuelve a pedir el detalle', (
+      tester,
+    ) async {
+      final repo = await open(tester);
+
+      now = loadedAt.add(const Duration(minutes: 54, seconds: 59));
+      await returnToApp(tester);
+
+      expect(repo.calls, [42]);
+    });
+
+    testWidgets('volver a los 55 min exactos pide el detalle otra vez', (
+      tester,
+    ) async {
+      final repo = await open(tester);
+
+      now = loadedAt.add(const Duration(minutes: 55));
+      await returnToApp(tester);
+
+      expect(repo.calls, [42, 42]);
+    });
+
+    testWidgets('volver a los 55 min 1 s pide el detalle otra vez', (
+      tester,
+    ) async {
+      final repo = await open(tester);
+
+      now = loadedAt.add(const Duration(minutes: 55, seconds: 1));
+      await returnToApp(tester);
+
+      expect(repo.calls, [42, 42]);
+    });
+
+    // Documenta el comportamiento actual: el aviso de resumed renueva aunque
+    // la app no haya pasado antes por segundo plano.
+    testWidgets('un aviso de resumed sin pasar por segundo plano también '
+        'renueva a los 55 min', (tester) async {
+      final repo = await open(tester);
+
+      now = loadedAt.add(const Duration(minutes: 55));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump();
+
+      expect(repo.calls, [42, 42]);
+    });
   });
 }

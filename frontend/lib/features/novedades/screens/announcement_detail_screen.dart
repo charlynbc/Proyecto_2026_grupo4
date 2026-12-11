@@ -58,11 +58,14 @@ class _AnnouncementDetailScreenState
     }
   }
 
+  /// La hora con la que se mide el vencimiento de las URL; se cambia en las pruebas.
+  DateTime _now() => ref.read(announcementClockProvider)();
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed &&
         _loadedAt != null &&
-        DateTime.now().difference(_loadedAt!) >= const Duration(minutes: 55)) {
+        _now().difference(_loadedAt!) >= const Duration(minutes: 55)) {
       _reload();
     }
   }
@@ -105,7 +108,7 @@ class _AnnouncementDetailScreenState
       ref.listen(announcementDetailProvider(id), (_, next) {
         if (next is AsyncData<AnnouncementDetail>) {
           _lastDetail = next.value;
-          _loadedAt = DateTime.now();
+          _loadedAt = _now();
         }
         // El administrador llegó desde su lista de gestión: si la novedad ya
         // no existe o dejó de estar vigente, esa lista tiene que actualizarse.
