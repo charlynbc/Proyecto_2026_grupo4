@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/forms/early_ci_validation.dart';
+import '../../../core/forms/reveal_first_error.dart';
 import '../models/access_type.dart';
 import '../providers/login_controller.dart';
 import 'auth_scaffold.dart';
@@ -75,7 +76,10 @@ class _LoginFormState extends ConsumerState<LoginForm> {
     final valid = _ciValidation.validateAll(
       () => _formKey.currentState?.validate() ?? false,
     );
-    if (!valid) return;
+    if (!valid) {
+      revealFirstError(_formKey);
+      return;
+    }
     await ref
         .read(loginControllerProvider.notifier)
         .submit(

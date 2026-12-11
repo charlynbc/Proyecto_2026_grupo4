@@ -5,6 +5,7 @@ import 'package:agenda_medica/features/auth/repositories/auth_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/first_error_view.dart';
 import '../../helpers/pump_app.dart';
 
 const _validCi = '12345672';
@@ -345,6 +346,49 @@ void main() {
       expect(find.text(ciError), findsOneWidget);
       expect(find.text(passwordError), findsOneWidget);
       expect(auth.logins, isEmpty);
+    });
+  });
+
+  group('primer error a la vista', () {
+    testWidgets('con la contraseña fuera de la vista, tocar Ingresar lleva '
+        'su error a la vista', (tester) async {
+      final auth = RecordingAuthRepository();
+      await pumpApp(tester, auth: auth);
+      await tester.enterText(_ciField, _validCi);
+      tester.view.physicalSize = const Size(320, 320);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_submit);
+      await tester.pumpAndSettle();
+      expectAboveView(tester, _passwordField, top: 0);
+
+      await tester.tap(_submit);
+      await tester.pumpAndSettle();
+
+      expectInView(tester, find.text('Ingresá tu contraseña.'), top: 0);
+      expect(auth.logins, isEmpty);
+    });
+
+    testWidgets('sin errores, tocar Ingresar no mueve la vista', (
+      tester,
+    ) async {
+      final auth = _PendingAuthRepository();
+      await pumpApp(tester, auth: auth);
+      await tester.enterText(_ciField, _validCi);
+      await tester.enterText(_passwordField, 'cualquiera1');
+      tester.view.physicalSize = const Size(320, 320);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_submit);
+      await tester.pumpAndSettle();
+      final before = mainScrollOffset(tester);
+      expect(before, greaterThan(0));
+
+      await tester.tap(_submit);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(mainScrollOffset(tester), before);
+      auth.completer.complete();
+      await tester.pumpAndSettle();
     });
   });
 }
