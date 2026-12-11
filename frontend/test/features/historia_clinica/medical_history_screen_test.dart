@@ -23,6 +23,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/app_lifecycle.dart';
 import '../../helpers/load_roboto.dart';
 
 class _RecordingAuthRepository implements AuthRepository {
@@ -88,6 +89,7 @@ Future<void> _pump(
   Size size = const Size(1100, 900),
   bool settle = true,
   AuthRepository? auth,
+  double textScale = 1,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -114,6 +116,11 @@ Future<void> _pump(
         locale: const Locale('es', 'UY'),
         supportedLocales: const [Locale('es', 'UY')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: const MedicalHistoryScreen(),
       ),
     ),
@@ -903,5 +910,122 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  });
+
+  group('Reintentar después de un error con la historia ya cargada', () {
+    const failure = 'No pudimos cargar las atenciones de prueba.';
+
+    /// Carga la historia y hace fallar el pedido siguiente (el filtro
+    /// "reposo"): Riverpod deja el error junto con la lista anterior.
+    Future<_RecordingRepository> pumpWithFailedReload(
+      WidgetTester tester, {
+      Size size = const Size(1100, 900),
+      double textScale = 1,
+    }) async {
+      final repository = _RecordingRepository();
+      await _pump(tester, repository, size: size, textScale: textScale);
+      _expectCards([12, 10, 11, 13]);
+      repository.response = (query) async {
+        if (query.text == 'reposo') throw const ApiException(failure);
+        return repository.fake.list(query);
+      };
+      await tester.enterText(
+        find.byKey(const Key('medical-history-text')),
+        'reposo',
+      );
+      await _apply(tester);
+      expect(find.text(failure), findsOneWidget);
+      return repository;
+    }
+
+    testWidgets('al tocar Reintentar se ve la carga y no el aviso de error', (
+      tester,
+    ) async {
+      final repository = await pumpWithFailedReload(tester);
+      final pending = Completer<List<MedicalHistoryEntry>>();
+      repository.response = (query) =>
+          query.text == 'reposo' ? pending.future : repository.fake.list(query);
+      final callsBefore = repository.queries.length;
+
+      final retry = find.text('Reintentar').last;
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await tester.pump();
+      await tester.pump();
+
+      expect(repository.queries.length, callsBefore + 1);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text(failure), findsNothing);
+      _expectCards([]);
+
+      final entriesFuture = repository.fake.list(
+        const MedicalHistoryQuery(text: 'reposo'),
+      );
+      await tester.pump(const Duration(milliseconds: 1));
+      pending.complete(await entriesFuture);
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text(failure), findsNothing);
+      _expectCards([12, 11]);
+    });
+
+    testWidgets(
+      'al volver a la app con la lista cargada la conserva mientras llega la '
+      'nueva',
+      (tester) async {
+        final repository = _RecordingRepository();
+        await _pump(tester, repository);
+        _expectCards([12, 10, 11, 13]);
+        final pending = Completer<List<MedicalHistoryEntry>>();
+        repository.response = (_) => pending.future;
+        final callsBefore = repository.queries.length;
+
+        backgroundAndReturn(tester);
+        await tester.pump();
+        await tester.pump();
+
+        expect(repository.queries.length, greaterThan(callsBefore));
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        _expectCards([12, 10, 11, 13]);
+
+        final entriesFuture = repository.fake.list(const MedicalHistoryQuery());
+        await tester.pump(const Duration(milliseconds: 1));
+        pending.complete(await entriesFuture);
+        await tester.pump(const Duration(milliseconds: 1));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        _expectCards([12, 10, 11, 13]);
+      },
+    );
+
+    group('a 320 px de ancho (con Roboto)', () {
+      setUpAll(loadRoboto);
+
+      testWidgets('con texto al doble el aviso de error no desborda', (
+        tester,
+      ) async {
+        await pumpWithFailedReload(
+          tester,
+          size: const Size(320, 2400),
+          textScale: 2,
+        );
+
+        final message = find.text(failure);
+        await tester.ensureVisible(message);
+        await tester.pumpAndSettle();
+        expect(MediaQuery.textScalerOf(tester.element(message)).scale(10), 20);
+        final retry = find.widgetWithText(OutlinedButton, 'Reintentar');
+        expect(retry, findsOneWidget);
+        for (final finder in [message, retry]) {
+          final rect = tester.getRect(finder);
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(320));
+        }
+        expect(tester.takeException(), isNull);
+      });
+    });
   });
 }
