@@ -245,11 +245,18 @@ class _MedicalHistoryScreenState extends ConsumerState<MedicalHistoryScreen> {
                       ),
                     ),
                   ],
-                  if (options.hasError) ...[
-                    const SizedBox(height: 12),
-                    _error(
-                      options.error!,
-                      () => ref.invalidate(medicalHistoryOptionsProvider),
+                  // El aviso de un error de las opciones es el de la lista,
+                  // que también las reintenta. Si la lista cargó, queda
+                  // solo este botón chico junto a los desplegables.
+                  if (options.hasError && !history.hasError) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        onPressed: () =>
+                            ref.invalidate(medicalHistoryOptionsProvider),
+                        child: const Text('Reintentar'),
+                      ),
                     ),
                   ],
                   const SizedBox(height: 16),
@@ -275,8 +282,12 @@ class _MedicalHistoryScreenState extends ConsumerState<MedicalHistoryScreen> {
               skipLoadingOnRefresh: history.hasValue,
               skipLoadingOnReload: false,
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) =>
-                  _error(error, () => ref.invalidate(medicalHistoryProvider)),
+              error: (error, _) => _error(error, () {
+                ref.invalidate(medicalHistoryProvider);
+                if (options.hasError) {
+                  ref.invalidate(medicalHistoryOptionsProvider);
+                }
+              }),
               data: (entries) => entries.isEmpty
                   ? const Text(
                       'No hay atenciones para mostrar con estos filtros.',
@@ -300,13 +311,17 @@ class _MedicalHistoryScreenState extends ConsumerState<MedicalHistoryScreen> {
           ? _specialtyId
           : null,
       isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Especialidad'),
+      decoration: InputDecoration(
+        labelText: 'Especialidad',
+        helperText: _optionsHelp(options),
+        helperMaxLines: 3,
+      ),
       items: [
         const DropdownMenuItem<int>(child: Text('Todas')),
         for (final item in items)
           DropdownMenuItem(value: item.id, child: Text(item.name)),
       ],
-      onChanged: options.isLoading
+      onChanged: options.isLoading || options.hasError
           ? null
           : (value) => setState(() => _specialtyId = value),
     );
@@ -318,17 +333,28 @@ class _MedicalHistoryScreenState extends ConsumerState<MedicalHistoryScreen> {
       key: ValueKey(('medical-history-doctor', _doctorId, items.length)),
       initialValue: items.containsKey(_doctorId) ? _doctorId : null,
       isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Médico'),
+      decoration: InputDecoration(
+        labelText: 'Médico',
+        helperText: _optionsHelp(options),
+        helperMaxLines: 3,
+      ),
       items: [
         const DropdownMenuItem<int>(child: Text('Todos')),
         for (final item in items.entries)
           DropdownMenuItem(value: item.key, child: Text(item.value)),
       ],
-      onChanged: options.isLoading
+      onChanged: options.isLoading || options.hasError
           ? null
           : (value) => setState(() => _doctorId = value),
     );
   }
+
+  /// La ayuda de los desplegables cuando no se pudieron cargar sus opciones.
+  /// Mientras se vuelven a pedir quedan deshabilitados, sin la ayuda.
+  String? _optionsHelp(AsyncValue<MedicalHistoryOptions> options) =>
+      options.hasError && !options.isLoading
+      ? 'No se pudieron cargar las opciones'
+      : null;
 
   Widget _card(MedicalHistoryEntry entry) => Card(
     key: ValueKey('medical-history-entry-${entry.id}'),

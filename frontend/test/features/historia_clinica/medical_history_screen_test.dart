@@ -23,6 +23,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../helpers/app_lifecycle.dart';
 import '../../helpers/load_roboto.dart';
 
 class _RecordingAuthRepository implements AuthRepository {
@@ -88,6 +89,7 @@ Future<void> _pump(
   Size size = const Size(1100, 900),
   bool settle = true,
   AuthRepository? auth,
+  double textScale = 1,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -114,6 +116,11 @@ Future<void> _pump(
         locale: const Locale('es', 'UY'),
         supportedLocales: const [Locale('es', 'UY')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
         home: const MedicalHistoryScreen(),
       ),
     ),
@@ -903,5 +910,200 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  });
+
+  group('un solo aviso de error entre la lista y las opciones', () {
+    const offline = kApiNoConnectionMessage;
+    const optionsHelp = 'No se pudieron cargar las opciones';
+    const specialtyKey = 'medical-history-specialty';
+    const doctorKey = 'medical-history-doctor';
+
+    bool enabled(WidgetTester tester, String key) =>
+        tester
+            .widget<DropdownButton<int>>(
+              find.descendant(
+                of: find.byKey(Key(key)),
+                matching: find.byType(DropdownButton<int>),
+              ),
+            )
+            .onChanged !=
+        null;
+
+    final listRetry = find.widgetWithText(OutlinedButton, 'Reintentar');
+    final optionsRetry = find.widgetWithText(TextButton, 'Reintentar');
+
+    /// Sin conexión desde el inicio: fallan la lista y las opciones.
+    Future<_RecordingRepository> pumpOffline(
+      WidgetTester tester, {
+      Size size = const Size(1100, 900),
+      double textScale = 1,
+    }) async {
+      final repository = _RecordingRepository()
+        ..response = (_) async => throw const ApiException(offline);
+      await _pump(tester, repository, size: size, textScale: textScale);
+      return repository;
+    }
+
+    /// La lista carga con el filtro "reposo" y después, al volver a la app,
+    /// solo fallan las opciones (piden la historia completa, sin texto).
+    Future<_RecordingRepository> pumpOptionsFailed(
+      WidgetTester tester, {
+      Size size = const Size(1100, 900),
+      double textScale = 1,
+    }) async {
+      final repository = _RecordingRepository();
+      await _pump(tester, repository, size: size, textScale: textScale);
+      await tester.enterText(
+        find.byKey(const Key('medical-history-text')),
+        'reposo',
+      );
+      await _apply(tester);
+      _expectCards([12, 11]);
+      repository.response = (query) async {
+        if (query.text == null) throw const ApiException(offline);
+        return repository.fake.list(query);
+      };
+      backgroundAndReturn(tester);
+      await tester.pumpAndSettle();
+      return repository;
+    }
+
+    testWidgets('sin conexión hay un solo aviso y un solo Reintentar, y los '
+        'desplegables quedan deshabilitados', (tester) async {
+      final repository = await pumpOffline(tester);
+
+      expect(repository.queries, hasLength(2));
+      expect(find.text(offline), findsOneWidget);
+      expect(find.text('Reintentar'), findsOneWidget);
+      expect(listRetry, findsOneWidget);
+      expect(find.text(optionsHelp), findsNWidgets(2));
+      expect(enabled(tester, specialtyKey), isFalse);
+      expect(enabled(tester, doctorKey), isFalse);
+    });
+
+    testWidgets('el único Reintentar vuelve a pedir la lista y las opciones', (
+      tester,
+    ) async {
+      final repository = await pumpOffline(tester);
+      expect(repository.queries, hasLength(2));
+      repository.response = null;
+
+      await _tap(tester, listRetry.last);
+
+      expect(repository.queries, hasLength(4));
+      expect(find.text(offline), findsNothing);
+      expect(find.text('Reintentar'), findsNothing);
+      expect(find.text(optionsHelp), findsNothing);
+      expect(enabled(tester, specialtyKey), isTrue);
+      expect(enabled(tester, doctorKey), isTrue);
+      _expectCards([12, 10, 11, 13]);
+    });
+
+    testWidgets(
+      'si falla solo la lista hay un aviso, un Reintentar y los desplegables '
+      'habilitados',
+      (tester) async {
+        final repository = _RecordingRepository();
+        await _pump(tester, repository);
+        repository.response = (query) async {
+          if (query.text == 'reposo') throw const ApiException(offline);
+          return repository.fake.list(query);
+        };
+        await tester.enterText(
+          find.byKey(const Key('medical-history-text')),
+          'reposo',
+        );
+        await _apply(tester);
+
+        expect(find.text(offline), findsOneWidget);
+        expect(find.text('Reintentar'), findsOneWidget);
+        expect(listRetry, findsOneWidget);
+        expect(optionsRetry, findsNothing);
+        expect(find.text(optionsHelp), findsNothing);
+        expect(enabled(tester, specialtyKey), isTrue);
+        expect(enabled(tester, doctorKey), isTrue);
+      },
+    );
+
+    testWidgets(
+      'si fallan solo las opciones no hay aviso de lista y el Reintentar '
+      'chico pide solo las opciones',
+      (tester) async {
+        final repository = await pumpOptionsFailed(tester);
+
+        _expectCards([12, 11]);
+        expect(find.text(offline), findsNothing);
+        expect(listRetry, findsNothing);
+        expect(optionsRetry, findsOneWidget);
+        expect(find.text(optionsHelp), findsNWidgets(2));
+        expect(enabled(tester, specialtyKey), isFalse);
+        expect(enabled(tester, doctorKey), isFalse);
+
+        repository.response = null;
+        final before = repository.queries.length;
+        await _tap(tester, optionsRetry);
+
+        expect(repository.queries, hasLength(before + 1));
+        expect(repository.queries.last, const MedicalHistoryQuery());
+        expect(find.text('Reintentar'), findsNothing);
+        expect(find.text(optionsHelp), findsNothing);
+        expect(enabled(tester, specialtyKey), isTrue);
+        expect(enabled(tester, doctorKey), isTrue);
+        _expectCards([12, 11]);
+      },
+    );
+
+    testWidgets('con todo cargado no hay avisos ni Reintentar', (tester) async {
+      await _pump(tester, _RecordingRepository());
+
+      _expectCards([12, 10, 11, 13]);
+      expect(find.text('Reintentar'), findsNothing);
+      expect(find.text(optionsHelp), findsNothing);
+      expect(enabled(tester, specialtyKey), isTrue);
+      expect(enabled(tester, doctorKey), isTrue);
+    });
+
+    group('a 320 px de ancho con texto al doble (con Roboto)', () {
+      setUpAll(loadRoboto);
+
+      void expectInside(WidgetTester tester, Finder finder) {
+        for (final element in finder.evaluate()) {
+          final box = element.renderObject! as RenderBox;
+          final rect = box.localToGlobal(Offset.zero) & box.size;
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(320));
+        }
+      }
+
+      testWidgets('sin conexión el aviso y las ayudas no desbordan', (
+        tester,
+      ) async {
+        await pumpOffline(tester, size: const Size(320, 2400), textScale: 2);
+
+        final message = find.text(offline);
+        expect(message, findsOneWidget);
+        expect(MediaQuery.textScalerOf(tester.element(message)).scale(10), 20);
+        expect(find.text(optionsHelp), findsNWidgets(2));
+        expectInside(tester, message);
+        expectInside(tester, listRetry);
+        expectInside(tester, find.text(optionsHelp));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('con error solo en las opciones el botón chico entra', (
+        tester,
+      ) async {
+        await pumpOptionsFailed(
+          tester,
+          size: const Size(320, 2400),
+          textScale: 2,
+        );
+
+        expect(optionsRetry, findsOneWidget);
+        expectInside(tester, optionsRetry);
+        expectInside(tester, find.text(optionsHelp));
+        expect(tester.takeException(), isNull);
+      });
+    });
   });
 }
