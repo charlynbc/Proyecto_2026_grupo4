@@ -1122,7 +1122,7 @@ Sin cuerpo. Pasa la consulta a `CANCELADA_SOCIO`, la conserva en el histórico, 
 |---|---|---|
 | 404 | `NO_ENCONTRADO` | No existe o es de otro socio (P-10). |
 | 409 | `CONSULTA_NO_AGENDADA` | La consulta ya no está en `AGENDADA`. |
-| 409 | `CANCELACION_FUERA_DE_PLAZO` | Faltan menos de 2 horas para la hora del número. |
+| 409 | `CANCELACION_FUERA_DE_PLAZO` | Faltan menos de 2 horas para la hora del número (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`). |
 | 409 | `LLEGADA_YA_REGISTRADA` | El socio ya tiene aviso de llegada ese día (RF-10: "solo si no está presente"). |
 
 <a id="e21"></a>
@@ -2127,7 +2127,7 @@ El frontend actual tiene solo las tres pestañas RF-39 a RF-41. Para incorporar 
 | 403 | `CONFLICTO_INTERES` | El funcionario intenta cancelar su propia consulta. |
 | 404 | `NO_ENCONTRADO` | La consulta no existe o su socio no está habilitado. |
 | 409 | `CONSULTA_NO_AGENDADA` | Ya no está agendada. |
-| 409 | `CANCELACION_FUERA_DE_PLAZO` | Faltan menos de 2 horas. |
+| 409 | `CANCELACION_FUERA_DE_PLAZO` | Faltan menos de 2 horas (2 horas por defecto, parámetro del servidor `PARAM_CANCELAR_ANTICIPACION_MINIMA_HORAS`). |
 
 ### 3.11 Médico: cancelación, historia previa, atenciones y pases (RF-27, RF-22, RF-25, RF-26)
 
