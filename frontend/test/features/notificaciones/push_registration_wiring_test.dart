@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:agenda_medica/core/config/app_config.dart';
 import 'package:agenda_medica/features/auth/models/user_role.dart';
 import 'package:agenda_medica/features/auth/providers/auth_repository_provider.dart';
@@ -23,6 +25,7 @@ Future<ProviderContainer> _pumpApp(
   WidgetTester tester, {
   required RecordingDeviceRepository devices,
   PushNotificationService? service,
+  FakeAuthRepository Function(SessionNotifier session)? auth,
 }) async {
   tester.view.physicalSize = const Size(900, 1800);
   tester.view.devicePixelRatio = 1;
@@ -33,12 +36,11 @@ Future<ProviderContainer> _pumpApp(
       overrides: [
         useFakesProvider.overrideWithValue(true),
         employeeAccessAvailableProvider.overrideWithValue(true),
-        authRepositoryProvider.overrideWith(
-          (ref) async => FakeAuthRepository(
-            ref.read(sessionProvider.notifier),
-            latency: Duration.zero,
-          ),
-        ),
+        authRepositoryProvider.overrideWith((ref) async {
+          final session = ref.read(sessionProvider.notifier);
+          return auth?.call(session) ??
+              FakeAuthRepository(session, latency: Duration.zero);
+        }),
         firstLoginRepositoryProvider.overrideWith(
           (ref) async => FakeFirstLoginRepository(latency: Duration.zero),
         ),
@@ -64,7 +66,76 @@ Future<void> _signIn(
   await tester.pumpAndSettle();
 }
 
+/// Como [FakeAuthRepository], pero con una sesión previa que se renueva bien
+/// al abrir la app.
+class _RestoringAuthRepository extends FakeAuthRepository {
+  _RestoringAuthRepository(this.session) : super(session);
+
+  final SessionNotifier session;
+
+  @override
+  Future<void> refresh() async => session.setAuthenticated(
+    accessToken: 'access-token',
+    role: UserRole.socio,
+  );
+}
+
 void main() {
+  testWidgets('abrir la app sin sesión válida (o sin poder renovarla) borra '
+      'el token de Firebase', (tester) async {
+    final devices = RecordingDeviceRepository();
+    final service = FakePushService();
+
+    await _pumpApp(tester, devices: devices, service: service);
+
+    expect(service.deleteTokenCalls, 1);
+    expect(devices.events, isEmpty);
+    await unmountApp(tester);
+  });
+
+  testWidgets('abrir la app con la sesión renovada no borra el token', (
+    tester,
+  ) async {
+    final devices = RecordingDeviceRepository();
+    final service = FakePushService();
+
+    await _pumpApp(
+      tester,
+      devices: devices,
+      service: service,
+      auth: _RestoringAuthRepository.new,
+    );
+
+    expect(service.deleteTokenCalls, 0);
+    expect(devices.events, ['register:fcm-token-1']);
+    await unmountApp(tester);
+  });
+
+  testWidgets('un inicio de sesión inmediato espera al borrado: el token '
+      'nuevo se registra y no se borra', (tester) async {
+    final events = <String>[];
+    final devices = RecordingDeviceRepository(events: events);
+    final service = FakePushService()
+      ..events = events
+      ..pendingDelete = Completer<void>();
+    final container = await _pumpApp(
+      tester,
+      devices: devices,
+      service: service,
+    );
+
+    await _signIn(tester, container, UserRole.socio);
+    expect(service.tokenRequests, 0);
+
+    service.token = 'fcm-token-2';
+    service.pendingDelete!.complete();
+    await tester.pumpAndSettle();
+
+    expect(events, ['deleteToken', 'register:fcm-token-2']);
+    expect(service.deleteTokenCalls, 1);
+    await unmountApp(tester);
+  });
+
   testWidgets('un socio que inicia sesión registra el token del dispositivo', (
     tester,
   ) async {
@@ -173,6 +244,7 @@ void main() {
     );
     await _signIn(tester, container, UserRole.socio);
     devices.events.clear();
+    service.deleteTokenCalls = 0; // el de abrir la app sin sesión
 
     container.read(sessionProvider.notifier).clear(expired: true);
     await tester.pumpAndSettle();
@@ -182,8 +254,8 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('el cierre de sesión voluntario da de baja con sesión y no '
-      'borra el token de Firebase', (tester) async {
+  testWidgets('el cierre de sesión voluntario da de baja con sesión y borra '
+      'el token de Firebase una vez', (tester) async {
     final devices = RecordingDeviceRepository();
     final service = FakePushService();
     final container = await _pumpApp(
@@ -193,6 +265,7 @@ void main() {
     );
     await _signIn(tester, container, UserRole.socio);
     devices.events.clear();
+    service.deleteTokenCalls = 0; // el de abrir la app sin sesión
 
     await tester.tap(find.byTooltip('Cerrar sesión'));
     await tester.pumpAndSettle();
@@ -200,7 +273,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(devices.events, ['deactivate:fcm-token-1']);
-    expect(service.deleteTokenCalls, 0);
+    expect(service.deleteTokenCalls, 1);
     await unmountApp(tester);
   });
 
@@ -214,6 +287,7 @@ void main() {
       service: service,
     );
     await _signIn(tester, container, UserRole.socio);
+    service.deleteTokenCalls = 0; // el de abrir la app sin sesión
 
     container.read(sessionProvider.notifier).clear();
     await tester.pumpAndSettle();
@@ -233,6 +307,7 @@ void main() {
       service: service,
     );
     await _signIn(tester, container, UserRole.funcionario);
+    service.deleteTokenCalls = 0; // el de abrir la app sin sesión
 
     container.read(sessionProvider.notifier).clear(expired: true);
     await tester.pumpAndSettle();
