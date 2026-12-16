@@ -16,6 +16,13 @@ class FakePushService implements PushNotificationService {
 
   /// Cuántas veces se pidió borrar el token de Firebase.
   int deleteTokenCalls = 0;
+
+  /// Si no es `null`, el borrado queda en curso hasta que se complete.
+  Completer<void>? pendingDelete;
+
+  /// Si no es `null`, cada borrado anota `deleteToken` al terminar (para
+  /// comprobar el orden con las llamadas de [RecordingDeviceRepository]).
+  List<String>? events;
   final StreamController<String> refreshes =
       StreamController<String>.broadcast();
   final StreamController<ForegroundPushMessage> messages =
@@ -35,6 +42,8 @@ class FakePushService implements PushNotificationService {
   @override
   Future<void> deleteToken() async {
     deleteTokenCalls++;
+    await pendingDelete?.future;
+    events?.add('deleteToken');
   }
 
   @override

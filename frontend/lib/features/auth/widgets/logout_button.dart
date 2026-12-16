@@ -51,9 +51,11 @@ class _LogoutButtonState extends ConsumerState<LogoutButton> {
       final repository = await ref.read(authRepositoryProvider.future);
       await repository.logout();
     } on AuthException {
-      // La sesión local ya se limpió aunque el POST al backend haya
-      // fallado, así que igual se vuelve a /login; no hace falta mostrar
-      // nada más acá.
+      // Falló el POST, pero igual se vuelve a /login: se limpian la sesión en
+      // memoria y, en Android, las cookies guardadas (si ese borrado no
+      // falla). En la web la cookie queda en el navegador, y el servidor puede
+      // no haberse enterado del cierre, así que allá la sesión sigue válida
+      // hasta que venza.
     } finally {
       if (mounted) setState(() => _loggingOut = false);
     }

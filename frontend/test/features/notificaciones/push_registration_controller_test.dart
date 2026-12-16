@@ -208,5 +208,115 @@ void main() {
       ]);
       expect(stopwatch.elapsed, lessThan(const Duration(seconds: 2)));
     });
+
+    test('borra el token de Firebase después de la baja', () async {
+      final events = <String>[];
+      final service = FakePushService()..events = events;
+      final devices = RecordingDeviceRepository(events: events);
+      final controller = _controller(service, devices);
+      await controller.start();
+      events.clear();
+
+      await controller.deactivate();
+
+      expect(events, ['deactivate:fcm-token-1', 'deleteToken']);
+    });
+
+    test('si la baja falla, igual borra el token de Firebase', () async {
+      final service = FakePushService();
+      final devices = RecordingDeviceRepository(
+        error: const DeviceException(DeviceFailure.other),
+      );
+      final controller = _controller(service, devices);
+      await controller.start();
+
+      await controller.deactivate();
+
+      expect(service.deleteTokenCalls, 1);
+    });
+
+    test('si la baja no responde, igual borra el token de Firebase', () async {
+      final service = FakePushService();
+      final devices = RecordingDeviceRepository(hang: Completer<void>());
+      final controller = _controller(
+        service,
+        devices,
+        timeout: const Duration(milliseconds: 20),
+      );
+      await controller.start();
+
+      await controller.deactivate();
+
+      expect(service.deleteTokenCalls, 1);
+    });
+
+    test('sin token registrado también borra el token de Firebase', () async {
+      final service = FakePushService();
+
+      await _controller(service, RecordingDeviceRepository()).deactivate();
+
+      expect(service.deleteTokenCalls, 1);
+    });
+  });
+
+  group('inicio de sesión con un borrado en curso', () {
+    test('start espera a que termine antes de pedir el token, y el token '
+        'nuevo se registra sin borrarse', () async {
+      final events = <String>[];
+      final service = FakePushService()
+        ..events = events
+        ..pendingDelete = Completer<void>();
+      final devices = RecordingDeviceRepository(events: events);
+      final controller = _controller(service, devices);
+
+      final closing = controller.deactivate();
+      final starting = controller.start();
+      await _settle();
+      expect(service.tokenRequests, 0);
+
+      service.token = 'fcm-token-2';
+      service.pendingDelete!.complete();
+      await closing;
+      await starting;
+
+      expect(events, ['deleteToken', 'register:fcm-token-2']);
+      expect(service.deleteTokenCalls, 1);
+    });
+
+    test('con dos borrados en curso, start espera a los dos', () async {
+      final first = Completer<void>();
+      final second = Completer<void>();
+      final service = FakePushService()..pendingDelete = first;
+      final controller = _controller(service, RecordingDeviceRepository());
+
+      final firstClosing = controller.deleteToken();
+      service.pendingDelete = second;
+      final secondClosing = controller.deleteToken();
+      final starting = controller.start();
+      second.complete();
+      await _settle();
+      expect(service.tokenRequests, 0);
+
+      first.complete();
+      await Future.wait([firstClosing, secondClosing, starting]);
+
+      expect(service.tokenRequests, 1);
+    });
+
+    test('si la sesión se corta mientras espera, no pide el token', () async {
+      final service = FakePushService()..pendingDelete = Completer<void>();
+      final devices = RecordingDeviceRepository();
+      final controller = _controller(service, devices);
+
+      final closing = controller.deactivate();
+      final starting = controller.start();
+      controller.stop();
+      service.pendingDelete!.complete();
+      await closing;
+      await starting;
+
+      expect(service.tokenRequests, 0);
+      expect(devices.events, isEmpty);
+    });
   });
 }

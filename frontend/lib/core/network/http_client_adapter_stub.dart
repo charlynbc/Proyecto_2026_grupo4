@@ -14,3 +14,11 @@ Future<void> configureCredentials(Dio dio) async {
   );
   dio.interceptors.add(CookieManager(cookieJar));
 }
+
+/// Borra todas las cookies del jar que [configureCredentials] le puso a [dio],
+/// en memoria y en disco.
+Future<void> clearCookies(Dio dio) async {
+  for (final manager in dio.interceptors.whereType<CookieManager>()) {
+    await manager.cookieJar.deleteAll();
+  }
+}

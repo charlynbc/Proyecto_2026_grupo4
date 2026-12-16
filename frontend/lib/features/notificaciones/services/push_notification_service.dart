@@ -50,7 +50,7 @@ abstract class PushNotificationService {
 
   /// Borra el token de Firebase de este dispositivo: el servidor lo deshabilita
   /// en el próximo envío (Firebase responde que ya no existe). Se usa cuando la
-  /// sesión cae por vencimiento y ya no hay con qué llamar a la baja. Tiene un
+  /// app queda sin sesión, se haya podido llamar a la baja o no. Tiene un
   /// tope de 3 segundos y nunca propaga un error ni escribe el token.
   Future<void> deleteToken();
 }

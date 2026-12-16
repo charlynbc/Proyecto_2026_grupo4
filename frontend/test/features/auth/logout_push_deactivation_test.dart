@@ -55,9 +55,10 @@ Future<void> _pump(
   DeviceRepository? devices,
   bool registered = true,
   Duration timeout = const Duration(seconds: 3),
+  FakePushService? service,
 }) async {
   final controller = PushRegistrationController(
-    service: FakePushService(),
+    service: service ?? FakePushService(),
     devices: () async => devices ?? RecordingDeviceRepository(events: events),
     deactivateTimeout: timeout,
   );
@@ -113,6 +114,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(events, ['deactivate:fcm-token-1', 'logout']);
+  });
+
+  testWidgets('si la baja falla, igual se borra el token antes de cerrar la '
+      'sesión', (tester) async {
+    final events = <String>[];
+    await _pump(
+      tester,
+      events: events,
+      service: FakePushService()..events = events,
+      devices: RecordingDeviceRepository(
+        events: events,
+        error: const DeviceException(DeviceFailure.other),
+      ),
+    );
+
+    await _confirmLogout(tester);
+    await tester.pumpAndSettle();
+
+    expect(events, ['deactivate:fcm-token-1', 'deleteToken', 'logout']);
   });
 
   testWidgets(

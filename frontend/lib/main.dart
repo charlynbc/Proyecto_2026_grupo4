@@ -90,17 +90,18 @@ class _MyAppState extends ConsumerState<MyApp> {
   }
 
   /// La sesión terminó: se dejan de escuchar avisos y renovaciones de token.
-  /// La baja del token la hace `LogoutButton` antes de cerrar sesión. Si la
-  /// sesión de un socio cayó por vencimiento ([expired], el refresh fue
-  /// rechazado) ya no hay con qué llamar a la baja: se borra el token de
-  /// Firebase y el servidor lo deshabilita en el próximo envío. Un cierre
-  /// voluntario o la caída de un empleado no lo borran.
+  /// En el cierre voluntario, `LogoutButton` ya dio de baja el token y lo borró
+  /// de Firebase antes de llegar acá. Si la sesión de un socio cayó por
+  /// vencimiento ([expired], el refresh fue rechazado) ya no hay con qué llamar
+  /// a la baja: se borra el token y el servidor lo deshabilita en el próximo
+  /// envío. La caída de un empleado no lo borra. Abrir la app sin sesión
+  /// también lo borra (ver `build`).
   void _onSessionEnded({required bool expired, required bool wasMember}) {
     _pushSubscription?.cancel();
     _pushSubscription = null;
     ref.read(pushRegistrationControllerProvider).stop();
     if (expired && wasMember) {
-      unawaited(ref.read(pushNotificationServiceProvider).deleteToken());
+      unawaited(ref.read(pushRegistrationControllerProvider).deleteToken());
     }
   }
 
@@ -135,6 +136,12 @@ class _MyAppState extends ConsumerState<MyApp> {
           expired: next.expired,
           wasMember: previous?.role == UserRole.socio,
         );
+      }
+      // La app abrió sin sesión válida, o no se pudo renovar: no se sabe de
+      // quién quedó registrado el token, así que se borra.
+      if (previous?.status == SessionStatus.checking &&
+          next.status == SessionStatus.unauthenticated) {
+        unawaited(ref.read(pushRegistrationControllerProvider).deleteToken());
       }
       // Un toque de push sin sesión espera a que se autentique un socio.
       ref.read(pushNavigationControllerProvider).onSessionChanged(next);
