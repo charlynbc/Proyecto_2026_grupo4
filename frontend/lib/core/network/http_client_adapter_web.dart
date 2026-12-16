@@ -9,3 +9,7 @@ import 'package:dio/dio.dart';
 Future<void> configureCredentials(Dio dio) async {
   dio.httpClientAdapter = BrowserHttpClientAdapter(withCredentials: true);
 }
+
+/// En web no hay nada que borrar desde Dart: la cookie es `HttpOnly` y solo la
+/// puede borrar el navegador, cuando el servidor se lo pide.
+Future<void> clearCookies(Dio dio) async {}

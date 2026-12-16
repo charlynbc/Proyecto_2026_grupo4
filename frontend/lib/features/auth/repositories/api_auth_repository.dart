@@ -1,7 +1,11 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 
 import '../../../core/network/api_routes.dart';
+import '../../../core/network/http_client_adapter_stub.dart'
+    if (dart.library.js_interop) '../../../core/network/http_client_adapter_web.dart'
+    if (dart.library.html) '../../../core/network/http_client_adapter_web.dart'
+    as platform_adapter;
 import '../models/access_type.dart';
 import '../providers/session_provider.dart';
 import 'auth_errors.dart';
@@ -58,7 +62,20 @@ class ApiAuthRepository implements AuthRepository {
     } on DioException catch (e) {
       _throwMapped(e);
     } finally {
+      // La cookie va primero: con la sesión ya cerrada se podría ingresar de
+      // nuevo, y el borrado se llevaría la cookie nueva.
+      await _clearCookies();
       _session.clear();
+    }
+  }
+
+  /// El cierre no depende de este borrado: si falla, se sigue igual y el error
+  /// que se informa es el del logout.
+  Future<void> _clearCookies() async {
+    try {
+      await platform_adapter.clearCookies(_dio);
+    } catch (e) {
+      debugPrint('No se pudieron borrar las cookies: $e');
     }
   }
 
